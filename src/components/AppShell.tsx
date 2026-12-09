@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
 import { useAuth } from "./AuthProvider";
 import { useSites } from "@/lib/useSites";
+
+const navBtn =
+  "flex h-8 w-8 items-center justify-center rounded-lg border-2 border-black bg-white text-base font-black shadow-comic-sm transition hover:bg-black hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none";
 
 const NAV = [
   { href: "/", label: "Accueil" },
@@ -24,6 +27,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function Shell({ children, pathname }: { children: React.ReactNode; pathname: string }) {
   const { profile, signOut } = useAuth();
+  const router = useRouter();
   const { sites, siteId, setSiteId } = useSites();
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
@@ -41,15 +45,23 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
 
   return (
     <div className="flex min-h-screen">
-      {full && (
-        <button
-          onClick={toggleFull}
-          title="Quitter le plein écran (Échap)"
-          className="no-print fixed left-2 top-2 z-40 rounded-lg border-2 border-black bg-white px-2 py-1 text-xs font-bold uppercase shadow-comic-sm hover:bg-black hover:text-white"
-        >
-          ⤡ Quitter
+      {/* navigation précédent / suivant, en haut à gauche du contenu */}
+      <div className={`no-print fixed top-2 z-40 flex gap-1 ${full ? "left-2" : "left-[216px]"}`}>
+        <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
+          ←
         </button>
-      )}
+        <button onClick={() => window.history.forward()} title="Page suivante" className={navBtn}>
+          →
+        </button>
+      </div>
+      {/* plein écran, petit, en bas à droite */}
+      <button
+        onClick={toggleFull}
+        title={full ? "Quitter le plein écran (Échap)" : "Plein écran"}
+        className="no-print fixed bottom-3 right-3 z-40 flex h-8 w-8 items-center justify-center rounded-lg border-2 border-black bg-white text-sm font-bold shadow-comic-sm hover:bg-black hover:text-white"
+      >
+        {full ? "⤡" : "⤢"}
+      </button>
       <aside className={`no-print sticky top-0 h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4 ${full ? "hidden" : "flex"}`}>
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
@@ -78,19 +90,13 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
             </select>
           )}
           {sites.length === 1 && <div className="font-bold uppercase tracking-wide text-black/50">Agence : {sites[0].name}</div>}
-          <button
-            onClick={toggleFull}
-            className="self-start rounded-lg border-2 border-black px-2 py-1 font-bold uppercase tracking-wide hover:bg-black hover:text-white"
-          >
-            ⤢ Plein écran
-          </button>
           <div className="font-semibold">{profile?.display_name ?? "…"}</div>
           <button onClick={signOut} className="self-start text-black/50 underline hover:text-black">
             Se déconnecter
           </button>
         </div>
       </aside>
-      <main className={`min-w-0 flex-1 px-6 ${full ? "pt-12 pb-6" : "py-6"}`}>{children}</main>
+      <main className="min-w-0 flex-1 px-6 pb-6 pt-12">{children}</main>
     </div>
   );
 }
