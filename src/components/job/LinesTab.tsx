@@ -1,0 +1,169 @@
+"use client";
+
+import { useState } from "react";
+import { ItemSearch } from "@/components/ItemSearch";
+import { Badge, Card, Empty, inputCls } from "@/components/ui";
+import { groupStarts, orderLines } from "@/lib/pricing";
+import type { Job, JobLine, Reservation } from "@/lib/types";
+import { SerialPanel } from "./SerialPanel";
+
+export function LinesTab({
+  job,
+  lines,
+  reservations,
+  onAdd,
+  onUpdateLine,
+  onDeleteLine,
+  onReserve,
+  onRelease,
+}: {
+  job: Job;
+  lines: JobLine[];
+  reservations: Reservation[];
+  onAdd: (itemId: string, qty: number, group: string | null, withAccessories: boolean) => Promise<string | null>;
+  onUpdateLine: (id: string, patch: Partial<JobLine>) => void;
+  onDeleteLine: (id: string) => void;
+  onReserve: (line: JobLine, deviceId: string) => void;
+  onRelease: (reservationId: string) => void;
+}) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const [group, setGroup] = useState("");
+  const [qty, setQty] = useState(1);
+  const [withAcc, setWithAcc] = useState(true);
+  const ordered = orderLines(lines);
+  const groups = Array.from(new Set(lines.map((l) => l.group_label).filter(Boolean))) as string[];
+  const selectedLine = lines.find((l) => l.id === selected) ?? null;
+
+  const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
+
+  const starts = groupStarts(ordered);
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+      <Card>
+        <div className="mb-4 grid grid-cols-[1fr_70px_180px_auto] items-end gap-2">
+          <ItemSearch
+            onPick={async (h) => {
+              const id = await onAdd(h.id, qty, group.trim() || null, withAcc);
+              if (id) setSelected(id);
+              setQty(1);
+            }}
+          />
+          <input className={inputCls} type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} title="Quantité" />
+          <input className={inputCls} list="groups" placeholder="Groupe (ex: CAMÉRA A)" value={group} onChange={(e) => setGroup(e.target.value)} />
+          <label className="flex items-center gap-1.5 whitespace-nowrap pb-2 text-xs font-semibold">
+            <input type="checkbox" checked={withAcc} onChange={(e) => setWithAcc(e.target.checked)} /> + associés
+          </label>
+          <datalist id="groups">
+            {groups.map((g) => (
+              <option key={g} value={g} />
+            ))}
+          </datalist>
+        </div>
+
+        {ordered.length === 0 ? (
+          <Empty>Liste vide. Rechercher un article ci-dessus.</Empty>
+        ) : (
+          <table className="grid-table">
+            <thead>
+              <tr>
+                <th className="w-16">Qté</th>
+                <th className="w-20">Chargé</th>
+                <th>Article</th>
+                <th>N° de série</th>
+                <th className="w-36">Groupe</th>
+                <th className="w-8" />
+              </tr>
+            </thead>
+            <tbody>
+              {ordered.map((l) => {
+                const loaded = loadedFor(l);
+                const serialized = l.items?.serialized;
+                const showGroupHeader = starts.has(l.id);
+                return [
+                  showGroupHeader && l.group_label ? (
+                    <tr key={`g-${l.id}`}>
+                      <td colSpan={6} className="pt-4 font-display text-base uppercase tracking-wide">
+                        {l.group_label}
+                      </td>
+                    </tr>
+                  ) : null,
+                  <tr
+                    key={l.id}
+                    onClick={() => setSelected(l.id)}
+                    className={`cursor-pointer ${selected === l.id ? "bg-[#cce0ff]" : "hover:bg-black/[0.03]"} ${l.parent_line_id ? "text-[12px] text-black/70" : "font-semibold"}`}
+                  >
+                    <td>
+                      <input
+                        type="number"
+                        min={1}
+                        className="w-14 rounded border border-transparent px-1 hover:border-black/30"
+                        defaultValue={l.quantity}
+                        key={`${l.id}-${l.quantity}`}
+                        onClick={(e) => e.stopPropagation()}
+                        onBlur={(e) => {
+                          const v = Math.max(1, Number(e.target.value) || 1);
+                          if (v !== l.quantity) onUpdateLine(l.id, { quantity: v });
+                        }}
+                      />
+                    </td>
+                    <td>
+                      {serialized ? (
+                        <Badge color={loaded.length >= l.quantity ? "#baf3db" : loaded.length > 0 ? "#f8e6a0" : "#ececec"}>
+                          {loaded.length}/{l.quantity}
+                        </Badge>
+                      ) : (
+                        <span className="text-[10px] font-bold text-black/40">QTÉ</span>
+                      )}
+                    </td>
+                    <td className={l.parent_line_id ? "pl-6" : ""}>
+                      {l.parent_line_id && <span className="mr-1 text-black/30">↳</span>}
+                      {l.items?.name}
+                    </td>
+                    <td className="text-xs font-normal">{loaded.map((r) => r.devices?.serial_number).join(", ")}</td>
+                    <td>
+                      {!l.parent_line_id && (
+                        <input
+                          list="groups"
+                          className="w-full rounded border border-transparent px-1 text-xs hover:border-black/30"
+                          defaultValue={l.group_label ?? ""}
+                          key={`${l.id}-${l.group_label}`}
+                          onClick={(e) => e.stopPropagation()}
+                          onBlur={(e) => e.target.value !== (l.group_label ?? "") && onUpdateLine(l.id, { group_label: e.target.value || null })}
+                        />
+                      )}
+                    </td>
+                    <td className="text-right">
+                      <button
+                        title={l.parent_line_id ? "Retirer" : "Retirer (avec ses associés)"}
+                        className="font-black hover:opacity-50"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (loaded.some((r) => r.state === "out")) return alert("Des unités de cette ligne sont sorties : faire le retour avant.");
+                          onDeleteLine(l.id);
+                          if (selected === l.id) setSelected(null);
+                        }}
+                      >
+                        ×
+                      </button>
+                    </td>
+                  </tr>,
+                ];
+              })}
+            </tbody>
+          </table>
+        )}
+      </Card>
+
+      <Card title="N° de série" className="self-start xl:sticky xl:top-4">
+        <SerialPanel
+          job={job}
+          line={selectedLine}
+          reservations={reservations}
+          onReserve={(deviceId) => selectedLine && onReserve(selectedLine, deviceId)}
+          onRelease={onRelease}
+        />
+      </Card>
+    </div>
+  );
+}

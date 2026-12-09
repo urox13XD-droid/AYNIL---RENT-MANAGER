@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+:root {
+  --background: #ffffff;
+  --foreground: #0a0a0a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-body), Arial, Helvetica, sans-serif;
+}
+
+.font-display {
+  font-family: var(--font-display), var(--font-body), sans-serif;
+}
+
+/* ombre "sticker" de l'identité AYNIL */
+.shadow-comic { box-shadow: 4px 4px 0 0 #000; }
+.shadow-comic-sm { box-shadow: 2px 2px 0 0 #000; }
+.shadow-comic-lg { box-shadow: 6px 6px 0 0 #000; }
+
+table.grid-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.grid-table th {
+  text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em;
+  color: rgb(0 0 0 / 0.6); border-bottom: 2px solid #000; padding: 6px 8px; white-space: nowrap;
+}
+table.grid-table td { border-bottom: 1px solid rgb(0 0 0 / 0.1); padding: 5px 8px; vertical-align: middle; }
+table.grid-table tr.clickable:hover td { background: #f5f5f5; cursor: pointer; }
+
+@media print {
+  .no-print { display: none !important; }
+  @page { size: A4 portrait; margin: 12mm; }
+  * { print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+}
