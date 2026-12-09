@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useMemo, useState } from "react";
 import { Badge, Button, Empty, ErrorBox, Field, inputCls, Modal, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
+import { useAuth } from "@/components/AuthProvider";
 import { categoryPath, eur, sortedCategories } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
@@ -17,15 +18,36 @@ export default function InventoryPage() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("");
   const [open, setOpen] = useState(false);
-  const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // sections pliées à l'arrivée ; ouvertes = celles cliquées (ou toutes pendant une recherche)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const isAdmin = useAuth().profile?.role === "admin";
+
+  async function remove(r: InventoryRow) {
+    if (!confirm(`Supprimer définitivement « ${r.name} » de l'inventaire ?`)) return;
+    setError(null);
+    const { error } = await db().from("items").delete().eq("id", r.item_id);
+    if (error) {
+      if (error.code === "23503") {
+        if (confirm(`« ${r.name} » est utilisé dans un job ou comme article associé : impossible de le supprimer sans casser l'historique.\n\nL'archiver à la place (il disparaît de l'inventaire et de la recherche) ?`)) {
+          await db().from("items").update({ archived: true }).eq("id", r.item_id);
+        }
+      } else setError(humanError(error));
+    }
+    load();
+  }
 
   const load = useCallback(async () => {
     if (!siteId) return;
-    const [r, c] = await Promise.all([
-      db().from("inventory_summary").select("*").eq("site_id", siteId).order("name"),
-      db().from("categories").select("*"),
-    ]);
-    setRows((r.data ?? []) as InventoryRow[]);
+    // la base renvoie 1000 lignes max par requête : on lit par paquets
+    const all: InventoryRow[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await db().from("inventory_summary").select("*").eq("site_id", siteId).order("name").range(from, from + 999);
+      all.push(...((data ?? []) as InventoryRow[]));
+      if (!data || data.length < 1000) break;
+    }
+    const c = await db().from("categories").select("*");
+    setRows(all);
     setCats((c.data ?? []) as Category[]);
   }, [siteId]);
 
@@ -41,9 +63,11 @@ export default function InventoryPage() {
       if (r.category_id === cat) return true;
       return cats.find((c) => c.id === r.category_id)?.parent_id === cat;
     };
-    const filtered = rows.filter(
-      (r) => (!ql || r.name.toLowerCase().includes(ql) || (r.ref ?? "").toLowerCase().includes(ql) || (r.brand ?? "").toLowerCase().includes(ql)) && inCat(r),
-    );
+    const words = ql.split(/\s+/).filter(Boolean);
+    const filtered = rows.filter((r) => {
+      const hay = `${r.name} ${r.ref ?? ""} ${r.brand ?? ""}`.toLowerCase();
+      return words.every((w) => hay.includes(w)) && inCat(r);
+    });
     const list: { id: string; label: string; isTop: boolean; rows: InventoryRow[] }[] = [];
     for (const c of ordered) {
       const rs = filtered.filter((r) => r.category_id === c.id);
@@ -55,8 +79,10 @@ export default function InventoryPage() {
   }, [rows, cats, ordered, q, cat]);
 
   const all = groups.flatMap((g) => g.rows);
+  const searching = q.trim() !== "";
+  const isOpen = (id: string) => searching || expanded.has(id);
   const toggle = (id: string) =>
-    setCollapsed((s) => {
+    setExpanded((s) => {
       const n = new Set(s);
       if (n.has(id)) n.delete(id);
       else n.add(id);
@@ -69,8 +95,8 @@ export default function InventoryPage() {
         sub={`${all.length} articles · ${all.reduce((s, r) => s + r.total, 0)} unités · ${all.reduce((s, r) => s + r.in_stock, 0)} dispo maintenant`}
         actions={
           <>
-            <Button onClick={() => setCollapsed(new Set(groups.map((g) => g.id)))}>Tout replier</Button>
-            <Button onClick={() => setCollapsed(new Set())}>Tout déplier</Button>
+            <Button onClick={() => setExpanded(new Set())}>Tout replier</Button>
+            <Button onClick={() => setExpanded(new Set(groups.map((g) => g.id)))}>Tout déplier</Button>
             <Button onClick={() => router.push("/inventory/import")}>Importer CSV</Button>
             <Button variant="solid" onClick={() => setOpen(true)}>
               + Nouvel article
@@ -80,7 +106,8 @@ export default function InventoryPage() {
       >
         Inventaire
       </PageTitle>
-      <div className="mb-4 flex flex-wrap items-center gap-3">
+      <ErrorBox error={error} />
+      <div className="mb-4 mt-2 flex flex-wrap items-center gap-3">
         <input className={`${inputCls} max-w-sm`} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className={`${inputCls} max-w-[260px]`} value={cat} onChange={(e) => setCat(e.target.value)}>
           <option value="">Toutes catégories</option>
@@ -102,17 +129,18 @@ export default function InventoryPage() {
               <th className="w-32 text-right">Prix d&apos;achat</th>
               <th className="w-32 text-right">Inventaire total</th>
               <th className="w-32 text-right">Dispo maintenant</th>
+              {isAdmin && <th className="w-8" />}
             </tr>
           </thead>
           <tbody>
             {groups.map((g) => [
               <tr key={`g-${g.id}`} className="cursor-pointer select-none" onClick={() => toggle(g.id)}>
-                <td colSpan={5} className={`bg-black/[0.04] pt-3 font-display uppercase tracking-wide ${g.isTop ? "text-lg" : "text-base"}`}>
-                  <span className="mr-2 inline-block w-3 text-xs">{collapsed.has(g.id) ? "▶" : "▼"}</span>
+                <td colSpan={isAdmin ? 6 : 5} className={`bg-black/[0.04] pt-3 font-display uppercase tracking-wide ${g.isTop ? "text-lg" : "text-base"}`}>
+                  <span className="mr-2 inline-block w-3 text-xs">{isOpen(g.id) ? "▼" : "▶"}</span>
                   {g.label} <span className="font-sans text-xs font-bold text-black/40">({g.rows.length})</span>
                 </td>
               </tr>,
-              ...(collapsed.has(g.id)
+              ...(!isOpen(g.id)
                 ? []
                 : g.rows.map((r) => (
                     <tr key={r.item_id} className="clickable" onClick={() => router.push(`/inventory/${r.item_id}`)}>
@@ -123,6 +151,20 @@ export default function InventoryPage() {
                       <td className="text-right">
                         <Badge color={r.in_stock > 0 ? "#baf3db" : "#ffd5d2"}>{r.in_stock}</Badge>
                       </td>
+                      {isAdmin && (
+                        <td className="text-right">
+                          <button
+                            title="Supprimer (admin)"
+                            className="px-1 text-lg font-black leading-none text-black/30 hover:text-red-600"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              remove(r);
+                            }}
+                          >
+                            ×
+                          </button>
+                        </td>
+                      )}
                     </tr>
                   ))),
             ])}

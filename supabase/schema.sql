@@ -452,6 +452,16 @@ begin
   end loop;
 end $$;
 
+-- suppression d'articles réservée aux admins (en plus des droits d'écriture)
+create or replace function is_admin() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from profiles where id = auth.uid() and role = 'admin');
+$$;
+revoke execute on function is_admin() from public, anon;
+grant execute on function is_admin() to authenticated;
+drop policy if exists items_delete_admin on items;
+create policy items_delete_admin on items as restrictive for delete to authenticated using (is_admin());
+
 alter table profiles enable row level security;
 drop policy if exists profiles_read on profiles;
 create policy profiles_read on profiles for select to authenticated using (true);

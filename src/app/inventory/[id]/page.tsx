@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
+import { useAuth } from "@/components/AuthProvider";
 import { useCallback, useState } from "react";
 import { ItemSearch } from "@/components/ItemSearch";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, PageTitle } from "@/components/ui";
@@ -29,6 +30,8 @@ type MaintLog = { id: string; opened_at: string; closed_at: string | null; reaso
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
+  const isAdmin = useAuth().profile?.role === "admin";
   const { siteId } = useSites();
   const [item, setItem] = useState<Item | null>(null);
   const [cats, setCats] = useState<Category[]>([]);
@@ -93,6 +96,18 @@ export default function ItemPage() {
     setTimeout(() => setSaved(false), 1500);
   }
 
+  async function removeItem() {
+    if (!item || !confirm(`Supprimer définitivement « ${item.name} » (avec ses n° de série et son stock) ?`)) return;
+    const { error } = await db().from("items").delete().eq("id", id);
+    if (!error) return router.push("/inventory");
+    if (error.code === "23503") {
+      if (confirm("Article utilisé dans un job ou comme article associé : suppression impossible sans casser l'historique.\n\nL'archiver à la place ?")) {
+        await db().from("items").update({ archived: true }).eq("id", id);
+        router.push("/inventory");
+      }
+    } else setError(humanError(error));
+  }
+
   async function run(p: PromiseLike<{ error: { message?: string; code?: string } | null }>) {
     setError(null);
     const { error } = await p;
@@ -133,9 +148,16 @@ export default function ItemPage() {
       <PageTitle
         sub={item.serialized ? `${devices.filter((d) => d.status !== "sold" && d.status !== "lost").length} unités suivies par n° de série` : "Article géré en quantité"}
         actions={
-          <Button variant="solid" onClick={saveItem}>
-            {saved ? "Enregistré ✓" : "Enregistrer la fiche"}
-          </Button>
+          <>
+            {isAdmin && (
+              <Button variant="danger" onClick={removeItem}>
+                Supprimer
+              </Button>
+            )}
+            <Button variant="solid" onClick={saveItem}>
+              {saved ? "Enregistré ✓" : "Enregistrer la fiche"}
+            </Button>
+          </>
         }
       >
         {item.name}

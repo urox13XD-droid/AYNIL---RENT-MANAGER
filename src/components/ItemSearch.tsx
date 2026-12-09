@@ -19,14 +19,11 @@ export function ItemSearch({ onPick, placeholder = "Ajouter un article…", excl
   useEffect(() => {
     if (q.trim().length < 2) return;
     const t = setTimeout(async () => {
-      const term = q.trim();
-      const { data } = await db()
-        .from("items")
-        .select("id, name, ref, daily_rate, serialized")
-        .eq("archived", false)
-        .or(`name.ilike.%${term}%,ref.ilike.%${term}%,brand.ilike.%${term}%`)
-        .order("name")
-        .limit(20);
+      // chaque mot tapé doit apparaître dans le nom (ex: "zeiss 35" → tous les Zeiss contenant 35)
+      const words = q.trim().split(/\s+/).filter(Boolean);
+      let query = db().from("items").select("id, name, ref, daily_rate, serialized").eq("archived", false);
+      for (const w of words) query = query.ilike("name", `%${w.replace(/[%_]/g, "")}%`);
+      const { data } = await query.order("name").limit(300);
       setHits(((data ?? []) as Hit[]).filter((h) => !exclude.includes(h.id)));
       setIdx(0);
       setOpen(true);
@@ -65,7 +62,10 @@ export function ItemSearch({ onPick, placeholder = "Ajouter un article…", excl
         }}
       />
       {open && shown.length > 0 && (
-        <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-lg border-2 border-black bg-white shadow-comic">
+        <ul className="absolute left-0 right-0 top-full z-30 mt-1 max-h-96 overflow-y-auto rounded-lg border-2 border-black bg-white shadow-comic">
+          <li className="sticky top-0 border-b border-black/20 bg-white px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-black/50">
+            {shown.length >= 300 ? "300+ résultats, préciser la recherche" : `${shown.length} résultat${shown.length > 1 ? "s" : ""}`}
+          </li>
           {shown.map((h, i) => (
             <li
               key={h.id}
