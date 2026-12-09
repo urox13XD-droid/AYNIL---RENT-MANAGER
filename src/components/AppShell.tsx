@@ -8,7 +8,7 @@ import { useAuth } from "./AuthProvider";
 import { useSites } from "@/lib/useSites";
 
 const navBtn =
-  "flex h-8 w-8 items-center justify-center rounded-lg border-2 border-black bg-white text-base font-black shadow-comic-sm transition hover:bg-black hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none";
+  "flex h-10 w-10 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-xl font-black shadow-comic-sm transition hover:bg-black hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none";
 
 const NAV = [
   { href: "/", label: "Accueil" },
@@ -46,7 +46,12 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   return (
     <div className="flex min-h-screen">
       {/* navigation précédent / suivant, en haut à gauche du contenu */}
-      <div className={`no-print fixed top-2 z-40 flex gap-1 ${full ? "left-2" : "left-[216px]"}`}>
+      <div className={`no-print fixed top-4 z-40 flex items-center gap-2 ${full ? "left-6" : "left-[236px]"}`}>
+        {full && (
+          <Link href="/" title="Accueil" className="mr-2 transition hover:opacity-75">
+            <Logo />
+          </Link>
+        )}
         <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
           ←
         </button>
@@ -58,7 +63,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
       <button
         onClick={toggleFull}
         title={full ? "Quitter le plein écran (Échap)" : "Plein écran"}
-        className="no-print fixed bottom-3 right-3 z-40 flex h-8 w-8 items-center justify-center rounded-lg border-2 border-black bg-white text-sm font-bold shadow-comic-sm hover:bg-black hover:text-white"
+        className="no-print fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-xl font-bold shadow-comic-sm hover:bg-black hover:text-white"
       >
         {full ? "⤡" : "⤢"}
       </button>
@@ -96,7 +101,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-6 pb-6 pt-12">{children}</main>
+      <main className={`min-w-0 flex-1 px-6 pb-6 ${full ? "pt-20" : "pt-16"}`}>{children}</main>
     </div>
   );
 }
