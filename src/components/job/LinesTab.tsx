@@ -5,8 +5,8 @@ import { ItemSearch } from "@/components/ItemSearch";
 import { Badge, Card, Empty, inputCls } from "@/components/ui";
 import { groupStarts, orderLines } from "@/lib/pricing";
 import type { Job, JobLine, Reservation } from "@/lib/types";
-import { SerialPanel } from "./SerialPanel";
-import { InventoryBrowser } from "./InventoryBrowser";
+import { SerialPanel, type PanelItem } from "./SerialPanel";
+import { usePickedItem, useOnPickAdd } from "@/lib/jobPicker";
 
 export function LinesTab({
   job,
@@ -24,7 +24,7 @@ export function LinesTab({
   onAdd: (itemId: string, qty: number, group: string | null, withAccessories: boolean) => Promise<string | null>;
   onUpdateLine: (id: string, patch: Partial<JobLine>) => void;
   onDeleteLine: (id: string) => void;
-  onReserve: (line: JobLine, deviceId: string) => void;
+  onReserve: (lineId: string | null, itemId: string, deviceId: string, group: string | null, withAccessories: boolean) => Promise<string | null>;
   onRelease: (reservationId: string) => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
@@ -35,30 +35,43 @@ export function LinesTab({
   const groups = Array.from(new Set(lines.map((l) => l.group_label).filter(Boolean))) as string[];
   const selectedLine = lines.find((l) => l.id === selected) ?? null;
 
+  // article cliqué dans l'encart inventaire : on sélectionne sa ligne si elle existe, sinon on affiche ses n° de série
+  const picked = usePickedItem();
+  const [pickedItem, setPickedItem] = useState<PanelItem | null>(null);
+  const [prevPicked, setPrevPicked] = useState(picked);
+  if (picked !== prevPicked) {
+    setPrevPicked(picked);
+    if (picked) {
+      const line = lines.find((l) => l.item_id === picked.id && !l.parent_line_id);
+      setSelected(line?.id ?? null);
+      setPickedItem(line ? null : { id: picked.id, name: picked.name, serialized: picked.serialized });
+    }
+  }
+  const panelItem: PanelItem | null = selectedLine
+    ? { id: selectedLine.item_id, name: selectedLine.items?.name ?? "", serialized: !!selectedLine.items?.serialized }
+    : pickedItem;
+
+  async function addItem(itemId: string) {
+    const id = await onAdd(itemId, qty, group.trim() || null, withAcc);
+    if (id) {
+      setSelected(id);
+      setPickedItem(null);
+    }
+    setQty(1);
+  }
+  // double-clic dans l'encart inventaire = ajout direct
+  useOnPickAdd((i) => void addItem(i.id));
+
   const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
 
   const starts = groupStarts(ordered);
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[300px_1fr_300px]">
-      <Card className="self-start xl:sticky xl:top-16">
-        <div className="resize-y overflow-hidden" style={{ height: "33vh", minHeight: 220 }}>
-          <InventoryBrowser
-            onAdd={async (h) => {
-              const id = await onAdd(h.id, qty, group.trim() || null, withAcc);
-              if (id) setSelected(id);
-            }}
-          />
-        </div>
-      </Card>
+    <div className="grid gap-5 lg:grid-cols-[1fr_320px]">
       <Card>
         <div className="mb-4 grid grid-cols-[1fr_70px_180px_auto] items-end gap-2">
           <ItemSearch
-            onPick={async (h) => {
-              const id = await onAdd(h.id, qty, group.trim() || null, withAcc);
-              if (id) setSelected(id);
-              setQty(1);
-            }}
+            onPick={(h) => addItem(h.id)}
           />
           <input className={inputCls} type="number" min={1} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} title="Quantité" />
           <input className={inputCls} list="groups" placeholder="Groupe (ex: CAMÉRA A)" value={group} onChange={(e) => setGroup(e.target.value)} />
@@ -101,7 +114,10 @@ export function LinesTab({
                   ) : null,
                   <tr
                     key={l.id}
-                    onClick={() => setSelected(l.id)}
+                    onClick={() => {
+                      setSelected(l.id);
+                      setPickedItem(null);
+                    }}
                     className={`cursor-pointer ${selected === l.id ? "bg-[#cce0ff]" : "hover:bg-black/[0.03]"} ${l.parent_line_id ? "text-[12px] text-black/70" : "font-semibold"}`}
                   >
                     <td>
@@ -166,13 +182,22 @@ export function LinesTab({
         )}
       </Card>
 
-      <Card title="N° de série" className="self-start xl:sticky xl:top-16">
+      <Card title="N° de série" className="self-start lg:sticky lg:top-16">
         <SerialPanel
           job={job}
-          line={selectedLine}
+          item={panelItem}
+          lineId={selectedLine?.id ?? null}
           reservations={reservations}
-          onReserve={(deviceId) => selectedLine && onReserve(selectedLine, deviceId)}
+          onReserve={async (deviceId) => {
+            if (!panelItem) return;
+            const lineId = await onReserve(selectedLine?.id ?? null, panelItem.id, deviceId, group.trim() || null, withAcc);
+            if (lineId) {
+              setSelected(lineId);
+              setPickedItem(null);
+            }
+          }}
           onRelease={onRelease}
+          onAddQty={() => panelItem && addItem(panelItem.id)}
         />
       </Card>
     </div>

@@ -151,11 +151,29 @@ export default function JobPage() {
           }}
           onUpdateLine={(lid, patch) => run(db().from("job_lines").update(patch).eq("id", lid))}
           onDeleteLine={(lid) => run(db().from("job_lines").delete().eq("id", lid))}
-          onReserve={async (line, deviceId) => {
-            const count = reservations.filter((r) => r.job_line_id === line.id && r.state !== "cancelled").length;
-            const ok = await run(db().from("reservations").insert({ job_id: id, job_line_id: line.id, device_id: deviceId }));
-            // un n° de plus que la quantité prévue → on augmente la quantité
-            if (ok && count + 1 > line.quantity) await run(db().from("job_lines").update({ quantity: count + 1 }).eq("id", line.id));
+          onReserve={async (lineId, itemId, deviceId, group, withAcc) => {
+            setError(null);
+            let lid = lineId;
+            if (!lid) {
+              const { data, error } = await db().rpc("add_item_to_job", { p_job: id, p_item: itemId, p_qty: 1, p_group: group, p_with_accessories: withAcc });
+              if (error) {
+                setError(humanError(error));
+                return null;
+              }
+              lid = data as string;
+            }
+            const { error } = await db().from("reservations").insert({ job_id: id, job_line_id: lid, device_id: deviceId });
+            if (error) setError(humanError(error));
+            else {
+              // un n° de plus que la quantité prévue → la quantité suit
+              const [{ count }, { data: line }] = await Promise.all([
+                db().from("reservations").select("id", { count: "exact", head: true }).eq("job_line_id", lid).neq("state", "cancelled"),
+                db().from("job_lines").select("quantity").eq("id", lid).single(),
+              ]);
+              if (count && line && count > line.quantity) await db().from("job_lines").update({ quantity: count }).eq("id", lid);
+            }
+            await load();
+            return lid;
           }}
           onRelease={(rid) => run(db().from("reservations").delete().eq("id", rid))}
         />

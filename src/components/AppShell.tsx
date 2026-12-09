@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
+import { InventoryBrowser } from "./job/InventoryBrowser";
 import { useAuth } from "./AuthProvider";
 import { useSites } from "@/lib/useSites";
 
@@ -46,7 +47,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   return (
     <div className="flex min-h-screen">
       {/* navigation précédent / suivant, en haut à gauche du contenu */}
-      <div className="no-print fixed left-[236px] top-4 z-40 flex items-center gap-2">
+      <div className="no-print fixed left-[284px] top-4 z-40 flex items-center gap-2">
         <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
           ←
         </button>
@@ -62,7 +63,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
       >
         {full ? "⤡" : "⤢"}
       </button>
-      <aside className="no-print sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4">
+      <aside className="no-print sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4">
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
         </Link>
@@ -79,6 +80,11 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
             </Link>
           ))}
         </nav>
+        {pathname.startsWith("/jobs/") && (
+          <div className="mt-5 flex flex-col border-t-2 border-black pt-3" style={{ height: "33vh", minHeight: 220 }}>
+            <InventoryBrowser />
+          </div>
+        )}
         <div className="mt-auto flex flex-col gap-2 text-xs">
           {sites.length > 1 && (
             <select value={siteId ?? ""} onChange={(e) => setSiteId(e.target.value)} className="rounded-lg border-2 border-black px-2 py-1 font-bold">

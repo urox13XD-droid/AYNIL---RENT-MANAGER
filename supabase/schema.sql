@@ -398,12 +398,13 @@ $$;
 
 -- quantité disponible d'un article non sérialisé sur une période
 -- (approche prudente : somme de tout ce qui chevauche la période)
-create or replace function quantity_available(p_item uuid, p_from timestamptz, p_to timestamptz, p_site uuid, p_exclude_job uuid default null)
+create or replace function quantity_available(p_item uuid, p_from timestamptz, p_to timestamptz, p_site uuid default null, p_exclude_job uuid default null)
 returns int language sql stable set search_path = public as $$
-  select coalesce((select sum(quantity) from stock_levels where item_id = p_item and site_id = p_site), 0)
+  -- p_site null = tous les sites
+  select coalesce((select sum(quantity) from stock_levels where item_id = p_item and (p_site is null or site_id = p_site)), 0)
        - coalesce((
            select sum(jl.quantity) from job_lines jl join jobs j on j.id = jl.job_id
-           where jl.item_id = p_item and j.site_id = p_site
+           where jl.item_id = p_item and (p_site is null or j.site_id = p_site)
              and j.status in ('option','confirmed','out')
              and (p_exclude_job is null or j.id <> p_exclude_job)
              and tstzrange(j.starts_at, j.ends_at, '[)') && tstzrange(p_from, p_to, '[)')

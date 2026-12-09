@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { eur, categoryPath } from "@/lib/format";
+import { categoryPath } from "@/lib/format";
 import { matchWords, useCatalog, type CatalogItem } from "@/lib/useCatalog";
 import { inputCls } from "@/components/ui";
+import { jobPicker, usePickedItem } from "@/lib/jobPicker";
 
 /** encart inventaire complet à gauche de la liste : recherche par mots clés, catégories par ordre d'importance */
-export function InventoryBrowser({ onAdd }: { onAdd: (item: CatalogItem) => void }) {
+export function InventoryBrowser() {
+  const picked = usePickedItem();
   const catalog = useCatalog();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -38,7 +40,7 @@ export function InventoryBrowser({ onAdd }: { onAdd: (item: CatalogItem) => void
           return (
             <div key={g.id}>
               <button
-                className="flex w-full items-center gap-1.5 border-b border-black/10 py-1 text-left font-display text-sm uppercase tracking-wide hover:bg-black/[0.04]"
+                className="flex w-full items-center gap-1.5 border-b border-black/10 py-1 text-left font-display text-[13px] uppercase tracking-wide hover:bg-black/[0.04]"
                 onClick={() =>
                   setOpen((s) => {
                     const n = new Set(s);
@@ -56,12 +58,15 @@ export function InventoryBrowser({ onAdd }: { onAdd: (item: CatalogItem) => void
                 g.items.map((i) => (
                   <button
                     key={i.id}
-                    onClick={() => onAdd(i)}
-                    title="Ajouter à la liste"
-                    className="flex w-full items-center justify-between gap-2 px-2 py-0.5 pl-5 text-left text-xs hover:bg-black hover:text-white"
+                    onClick={() => jobPicker.select(i)}
+                    onDoubleClick={() => jobPicker.add(i)}
+                    title={`${i.name} · double-clic pour ajouter`}
+                    className={`flex w-full items-center justify-between gap-2 px-2 py-0.5 pl-5 text-left text-xs ${
+                      picked?.id === i.id ? "bg-black text-white" : "hover:bg-black/10"
+                    }`}
                   >
                     <span className="truncate">{i.name}</span>
-                    <span className="shrink-0 opacity-50">{eur(i.daily_rate)}</span>
+                    
                   </button>
                 ))}
             </div>
