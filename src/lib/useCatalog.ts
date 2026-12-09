@@ -81,3 +81,20 @@ export function matchWords(name: string, q: string): boolean {
     .filter(Boolean)
     .every((w) => n.includes(w));
 }
+
+// rang des catégories seul (léger, pour trier listes, devis et documents)
+let rankCache: Map<string | null, number> | null = null;
+export function useCategoryRank(): Map<string | null, number> | undefined {
+  const [rank, setRank] = useState<Map<string | null, number> | null>(rankCache);
+  useEffect(() => {
+    if (rankCache) return;
+    db()
+      .from("categories")
+      .select("*")
+      .then(({ data }) => {
+        rankCache = new Map(sortedCategories((data ?? []) as Category[]).map((c, i) => [c.id, i]));
+        setRank(rankCache);
+      });
+  }, []);
+  return rank ?? undefined;
+}

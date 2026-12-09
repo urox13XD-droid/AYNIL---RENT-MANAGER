@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button, Card, Empty, Field, inputCls } from "@/components/ui";
 import { computeQuote, orderLines } from "@/lib/pricing";
 import { eur } from "@/lib/format";
+import { useCategoryRank } from "@/lib/useCatalog";
 import type { JobLine, Quote } from "@/lib/types";
 
 export function QuoteTab({
@@ -23,6 +24,7 @@ export function QuoteTab({
 }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const active = quotes.find((q) => q.id === activeId) ?? quotes[0] ?? null;
+  const rank = useCategoryRank();
   const [draft, setDraft] = useState<Quote | null>(active);
   const [prevActive, setPrevActive] = useState<Quote | null>(active);
   // les réglages suivent le devis enregistré (changement d'option ou modif d'un autre poste)
@@ -44,7 +46,7 @@ export function QuoteTab({
     );
   }
 
-  const totals = computeQuote(orderLines(lines), draft);
+  const totals = computeQuote(orderLines(lines, rank), draft);
   const set = <K extends keyof Quote>(k: K, v: Quote[K]) => setDraft({ ...draft, [k]: v });
   const commit = (patch: Partial<Quote>) => onUpdate(draft.id, patch);
   const num = (v: string) => (v === "" ? 0 : Number(v));

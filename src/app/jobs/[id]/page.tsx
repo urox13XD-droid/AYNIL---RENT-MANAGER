@@ -26,7 +26,7 @@ export default function JobPage() {
   const load = useCallback(async () => {
     const [j, l, r, q] = await Promise.all([
       db().from("jobs").select("*, projects(name, number, clients(name))").eq("id", id).single(),
-      db().from("job_lines").select("*, items(name, daily_rate, serialized, ref)").eq("job_id", id),
+      db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id)").eq("job_id", id),
       db().from("reservations").select("*, devices(serial_number, item_id)").eq("job_id", id),
       db().from("quotes").select("*").eq("job_id", id).order("created_at"),
     ]);

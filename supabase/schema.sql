@@ -411,21 +411,40 @@ returns int language sql stable set search_path = public as $$
          ), 0)::int;
 $$;
 
--- ajoute un article dans une liste + ses articles associés, en une seule transaction
+-- ajoute un article dans une liste + ses articles associés, en une seule transaction.
+-- Article déjà présent (même groupe) : la quantité augmente au lieu de créer une ligne.
 create or replace function add_item_to_job(p_job uuid, p_item uuid, p_qty int default 1,
                                            p_group text default null, p_with_accessories boolean default true)
 returns uuid language plpgsql set search_path = public as $$
 declare
   v_line uuid;
   v_order int;
+  a record;
 begin
+  select id into v_line from job_lines
+    where job_id = p_job and item_id = p_item and parent_line_id is null and group_label is not distinct from p_group
+    order by created_at limit 1;
+  if v_line is not null then
+    update job_lines set quantity = quantity + p_qty where id = v_line;
+    if p_with_accessories then
+      for a in select child_item_id, quantity from item_accessories where parent_item_id = p_item loop
+        update job_lines set quantity = quantity + a.quantity * p_qty
+          where parent_line_id = v_line and item_id = a.child_item_id;
+        if not found then
+          insert into job_lines (job_id, item_id, parent_line_id, quantity, group_label, is_free)
+            values (p_job, a.child_item_id, v_line, a.quantity * p_qty, p_group, true);
+        end if;
+      end loop;
+    end if;
+    return v_line;
+  end if;
   select coalesce(max(sort_order), 0) + 10 into v_order from job_lines where job_id = p_job;
   insert into job_lines (job_id, item_id, quantity, group_label, sort_order)
     values (p_job, p_item, p_qty, p_group, v_order) returning id into v_line;
   if p_with_accessories then
     insert into job_lines (job_id, item_id, parent_line_id, quantity, group_label, sort_order, is_free)
-    select p_job, a.child_item_id, v_line, a.quantity * p_qty, p_group, v_order + 1 + a.sort_order, true
-    from item_accessories a where a.parent_item_id = p_item;
+    select p_job, a2.child_item_id, v_line, a2.quantity * p_qty, p_group, v_order + 1 + a2.sort_order, true
+    from item_accessories a2 where a2.parent_item_id = p_item;
   end if;
   return v_line;
 end $$;

@@ -51,15 +51,25 @@ export function groupStarts(ordered: JobLine[]): Set<string> {
   return starts;
 }
 
-/** ordonne les lignes : chaque parent suivi de ses associés */
-export function orderLines<T extends JobLine>(lines: T[]): T[] {
-  const parents = lines.filter((l) => !l.parent_line_id).sort((a, b) => a.sort_order - b.sort_order);
+/**
+ * ordonne les lignes : par groupe, puis par importance de catégorie (caméras, optiques, F.I.Z.…), puis par nom ;
+ * chaque article est suivi de ses associés
+ */
+export function orderLines<T extends JobLine>(lines: T[], rank?: Map<string | null, number>): T[] {
+  const r = (l: T) => rank?.get(l.items?.category_id ?? null) ?? 999;
+  const parents = lines
+    .filter((l) => !l.parent_line_id)
+    .sort(
+      (a, b) =>
+        (a.group_label ?? "").localeCompare(b.group_label ?? "") ||
+        r(a) - r(b) ||
+        (a.items?.name ?? "").localeCompare(b.items?.name ?? ""),
+    );
   const out: T[] = [];
   for (const p of parents) {
     out.push(p);
     out.push(...lines.filter((l) => l.parent_line_id === p.id).sort((a, b) => a.sort_order - b.sort_order));
   }
-  // associés orphelins éventuels
   out.push(...lines.filter((l) => l.parent_line_id && !parents.some((p) => p.id === l.parent_line_id)));
   return out;
 }

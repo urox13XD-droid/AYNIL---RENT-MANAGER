@@ -68,7 +68,7 @@ export type JobLine = {
   discount_pct: number;
   is_free: boolean;
   comment: string | null;
-  items?: Pick<Item, "name" | "daily_rate" | "serialized" | "ref"> | null;
+  items?: Pick<Item, "name" | "daily_rate" | "serialized" | "ref" | "category_id"> | null;
 };
 
 export type ReservationState = "reserved" | "out" | "returned" | "cancelled";

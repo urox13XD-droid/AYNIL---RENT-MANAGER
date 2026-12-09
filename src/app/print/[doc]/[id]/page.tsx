@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { COMPANY_NAME, db } from "@/lib/supabase";
 import { computeQuote, groupStarts, orderLines } from "@/lib/pricing";
+import { useCategoryRank } from "@/lib/useCatalog";
 import { eur, fmtDate, fmtDateTime } from "@/lib/format";
 import type { Job, JobLine, Quote, Reservation } from "@/lib/types";
 
@@ -19,6 +20,7 @@ export default function PrintPage() {
   const [lines, setLines] = useState<JobLine[]>([]);
   const [res, setRes] = useState<Reservation[]>([]);
   const [quote, setQuote] = useState<Quote | null>(null);
+  const rank = useCategoryRank();
 
   useEffect(() => {
     (async () => {
@@ -30,25 +32,26 @@ export default function PrintPage() {
       }
       const [j, l, r] = await Promise.all([
         db().from("jobs").select("*, projects(name, number, clients(name, address, contact))").eq("id", jobId).single(),
-        db().from("job_lines").select("*, items(name, daily_rate, serialized, ref)").eq("job_id", jobId),
+        db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id)").eq("job_id", jobId),
         db().from("reservations").select("*, devices(serial_number, item_id)").eq("job_id", jobId).neq("state", "cancelled"),
       ]);
       setJob(j.data as FullJob);
-      setLines(orderLines((l.data ?? []) as JobLine[]));
+      setLines((l.data ?? []) as JobLine[]);
       setRes((r.data ?? []) as Reservation[]);
     })();
   }, [doc, id]);
 
   if (!job) return <div className="p-8 text-sm">Chargement…</div>;
+  const ordered = orderLines(lines, rank);
 
   const showAccessories = doc === "devis" ? quote?.show_accessories : doc !== "bl-simple";
-  const visible = lines.filter((l) => showAccessories || !l.parent_line_id);
+  const visible = ordered.filter((l) => showAccessories || !l.parent_line_id);
   const serials = (l: JobLine) =>
     res
       .filter((r) => r.job_line_id === l.id)
       .map((r) => r.devices?.serial_number)
       .join(", ");
-  const totals = doc === "devis" && quote ? computeQuote(lines, quote) : null;
+  const totals = doc === "devis" && quote ? computeQuote(ordered, quote) : null;
   const priced = totals ? new Map(totals.lines.map((l) => [l.id, l])) : null;
 
   const starts = groupStarts(visible);

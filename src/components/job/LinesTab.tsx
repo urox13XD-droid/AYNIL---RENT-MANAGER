@@ -7,6 +7,7 @@ import { groupStarts, orderLines } from "@/lib/pricing";
 import type { Job, JobLine, Reservation } from "@/lib/types";
 import { SerialPanel, type PanelItem } from "./SerialPanel";
 import { usePickedItem, useOnPickAdd } from "@/lib/jobPicker";
+import { useCategoryRank } from "@/lib/useCatalog";
 
 export function LinesTab({
   job,
@@ -31,7 +32,8 @@ export function LinesTab({
   const [group, setGroup] = useState("");
   const [qty, setQty] = useState(1);
   const [withAcc, setWithAcc] = useState(true);
-  const ordered = orderLines(lines);
+  const rank = useCategoryRank();
+  const ordered = orderLines(lines, rank);
   const groups = Array.from(new Set(lines.map((l) => l.group_label).filter(Boolean))) as string[];
   const selectedLine = lines.find((l) => l.id === selected) ?? null;
 
