@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Logo } from "./Logo";
 import { useAuth } from "./AuthProvider";
@@ -26,9 +27,30 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   const { sites, siteId, setSiteId } = useSites();
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
+  // plein écran : navigateur en plein écran + barre latérale masquée (Échap pour sortir)
+  const [full, setFull] = useState(false);
+  useEffect(() => {
+    const h = () => setFull(!!document.fullscreenElement);
+    document.addEventListener("fullscreenchange", h);
+    return () => document.removeEventListener("fullscreenchange", h);
+  }, []);
+  const toggleFull = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => setFull((v) => !v));
+  };
+
   return (
     <div className="flex min-h-screen">
-      <aside className="no-print sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4">
+      {full && (
+        <button
+          onClick={toggleFull}
+          title="Quitter le plein écran (Échap)"
+          className="no-print fixed left-2 top-2 z-40 rounded-lg border-2 border-black bg-white px-2 py-1 text-xs font-bold uppercase shadow-comic-sm hover:bg-black hover:text-white"
+        >
+          ⤡ Quitter
+        </button>
+      )}
+      <aside className={`no-print sticky top-0 h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4 ${full ? "hidden" : "flex"}`}>
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
         </Link>
@@ -56,13 +78,19 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
             </select>
           )}
           {sites.length === 1 && <div className="font-bold uppercase tracking-wide text-black/50">Agence : {sites[0].name}</div>}
+          <button
+            onClick={toggleFull}
+            className="self-start rounded-lg border-2 border-black px-2 py-1 font-bold uppercase tracking-wide hover:bg-black hover:text-white"
+          >
+            ⤢ Plein écran
+          </button>
           <div className="font-semibold">{profile?.display_name ?? "…"}</div>
           <button onClick={signOut} className="self-start text-black/50 underline hover:text-black">
             Se déconnecter
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
+      <main className={`min-w-0 flex-1 px-6 ${full ? "pt-12 pb-6" : "py-6"}`}>{children}</main>
     </div>
   );
 }
