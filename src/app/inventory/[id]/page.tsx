@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { ItemSearch } from "@/components/ItemSearch";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
@@ -42,6 +42,7 @@ export default function ItemPage() {
   const [logs, setLogs] = useState<MaintLog[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const dirty = useRef(false);
 
   const load = useCallback(async () => {
     if (!siteId) return;
@@ -53,7 +54,8 @@ export default function ItemPage() {
       db().from("item_accessories").select("id, child_item_id, quantity, items:child_item_id(name)").eq("parent_item_id", id).order("sort_order"),
       db().from("stock_levels").select("id, location_id, quantity").eq("item_id", id).eq("site_id", siteId),
     ]);
-    setItem(i.data as Item);
+    // un rechargement (ajout de n° de série, autre poste…) ne doit pas effacer une fiche en cours de saisie
+    if (!dirty.current) setItem(i.data as Item);
     setCats((c.data ?? []) as Category[]);
     setLocations((l.data ?? []) as Location[]);
     const devs = (d.data ?? []) as DeviceRow[];
@@ -86,12 +88,12 @@ export default function ItemPage() {
         daily_rate: Number(item.daily_rate || 0),
         purchase_price: item.purchase_price === null || (item.purchase_price as unknown) === "" ? null : Number(item.purchase_price),
         notes: item.notes || null,
-        serialized: item.serialized,
         archived: item.archived,
         updated_at: new Date().toISOString(),
       })
       .eq("id", id);
     if (error) return setError(humanError(error));
+    dirty.current = false;
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   }
@@ -135,7 +137,19 @@ export default function ItemPage() {
   }
 
   if (!item) return <div className="text-sm text-black/50">Chargement…</div>;
-  const set = <K extends keyof Item>(k: K, v: Item[K]) => setItem({ ...item, [k]: v });
+  const set = <K extends keyof Item>(k: K, v: Item[K]) => {
+    dirty.current = true;
+    setItem({ ...item, [k]: v });
+  };
+
+  // le mode de suivi s'enregistre immédiatement (il change ce qu'affiche la page)
+  async function setSerialized(v: boolean) {
+    if (!item) return;
+    const qty = stock.reduce((t, x) => t + x.quantity, 0);
+    if (v && qty > 0 && !confirm(`Passer en suivi par n° de série : l'inventaire sera le nombre de n° de série saisis (au lieu de la quantité ${qty}). Continuer ?`)) return;
+    setItem({ ...item, serialized: v });
+    await run(db().from("items").update({ serialized: v }).eq("id", id));
+  }
 
   return (
     <div>
@@ -203,7 +217,7 @@ export default function ItemPage() {
               <textarea className={inputCls} rows={2} value={item.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
             </Field>
             <label className="col-span-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={item.serialized} onChange={(e) => set("serialized", e.target.checked)} /> Suivi par numéro de
+              <input type="checkbox" checked={item.serialized} onChange={(e) => setSerialized(e.target.checked)} /> Suivi par numéro de
               série (sinon : géré en quantité)
             </label>
             <label className="col-span-2 flex items-center gap-2 text-sm">
