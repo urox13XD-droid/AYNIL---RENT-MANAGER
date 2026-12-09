@@ -71,6 +71,7 @@ export default function InventoryPage() {
           <>
             <Button onClick={() => setCollapsed(new Set(groups.map((g) => g.id)))}>Tout replier</Button>
             <Button onClick={() => setCollapsed(new Set())}>Tout déplier</Button>
+            <Button onClick={() => router.push("/inventory/import")}>Importer CSV</Button>
             <Button variant="solid" onClick={() => setOpen(true)}>
               + Nouvel article
             </Button>
