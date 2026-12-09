@@ -6,6 +6,7 @@ import { Badge, Card, Empty, inputCls } from "@/components/ui";
 import { groupStarts, orderLines } from "@/lib/pricing";
 import type { Job, JobLine, Reservation } from "@/lib/types";
 import { SerialPanel } from "./SerialPanel";
+import { InventoryBrowser } from "./InventoryBrowser";
 
 export function LinesTab({
   job,
@@ -39,7 +40,17 @@ export function LinesTab({
   const starts = groupStarts(ordered);
 
   return (
-    <div className="grid gap-5 xl:grid-cols-[1fr_320px]">
+    <div className="grid gap-5 xl:grid-cols-[300px_1fr_300px]">
+      <Card className="self-start xl:sticky xl:top-16">
+        <div className="resize-y overflow-hidden" style={{ height: "33vh", minHeight: 220 }}>
+          <InventoryBrowser
+            onAdd={async (h) => {
+              const id = await onAdd(h.id, qty, group.trim() || null, withAcc);
+              if (id) setSelected(id);
+            }}
+          />
+        </div>
+      </Card>
       <Card>
         <div className="mb-4 grid grid-cols-[1fr_70px_180px_auto] items-end gap-2">
           <ItemSearch
@@ -155,7 +166,7 @@ export function LinesTab({
         )}
       </Card>
 
-      <Card title="N° de série" className="self-start xl:sticky xl:top-4">
+      <Card title="N° de série" className="self-start xl:sticky xl:top-16">
         <SerialPanel
           job={job}
           line={selectedLine}

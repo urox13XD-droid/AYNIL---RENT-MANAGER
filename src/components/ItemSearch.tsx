@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { db } from "@/lib/supabase";
+import { useCatalog } from "@/lib/useCatalog";
 import { eur } from "@/lib/format";
 import { inputCls } from "./ui";
 import type { Item } from "@/lib/types";
@@ -15,16 +16,26 @@ export function ItemSearch({ onPick, placeholder = "Ajouter un article…", excl
   const [idx, setIdx] = useState(0);
   const [open, setOpen] = useState(false);
   const boxRef = useRef<HTMLDivElement>(null);
+  const catalog = useCatalog();
+  const rankRef = useRef<Map<string | null, number> | null>(null);
+  useEffect(() => {
+    rankRef.current = catalog?.rank ?? null;
+  }, [catalog]);
 
   useEffect(() => {
     if (q.trim().length < 2) return;
     const t = setTimeout(async () => {
       // chaque mot tapé doit apparaître dans le nom (ex: "zeiss 35" → tous les Zeiss contenant 35)
       const words = q.trim().split(/\s+/).filter(Boolean);
-      let query = db().from("items").select("id, name, ref, daily_rate, serialized").eq("archived", false);
+      let query = db().from("items").select("id, name, ref, daily_rate, serialized, category_id").eq("archived", false);
       for (const w of words) query = query.ilike("name", `%${w.replace(/[%_]/g, "")}%`);
       const { data } = await query.order("name").limit(300);
-      setHits(((data ?? []) as Hit[]).filter((h) => !exclude.includes(h.id)));
+      const r = rankRef.current;
+      setHits(
+        ((data ?? []) as (Hit & { category_id: string | null })[])
+          .filter((h) => !exclude.includes(h.id))
+          .sort((a, b) => (r?.get(a.category_id) ?? 999) - (r?.get(b.category_id) ?? 999) || a.name.localeCompare(b.name)),
+      );
       setIdx(0);
       setOpen(true);
     }, 200);

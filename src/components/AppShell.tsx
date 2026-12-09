@@ -31,7 +31,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   const { sites, siteId, setSiteId } = useSites();
   const active = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
-  // plein écran : navigateur en plein écran + barre latérale masquée (Échap pour sortir)
+  // plein écran du navigateur ; la barre latérale reste affichée
   const [full, setFull] = useState(false);
   useEffect(() => {
     const h = () => setFull(!!document.fullscreenElement);
@@ -46,12 +46,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
   return (
     <div className="flex min-h-screen">
       {/* navigation précédent / suivant, en haut à gauche du contenu */}
-      <div className={`no-print fixed top-4 z-40 flex items-center gap-2 ${full ? "left-6" : "left-[236px]"}`}>
-        {full && (
-          <Link href="/" title="Accueil" className="mr-2 transition hover:opacity-75">
-            <Logo />
-          </Link>
-        )}
+      <div className="no-print fixed left-[236px] top-4 z-40 flex items-center gap-2">
         <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
           ←
         </button>
@@ -67,7 +62,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
       >
         {full ? "⤡" : "⤢"}
       </button>
-      <aside className={`no-print sticky top-0 h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4 ${full ? "hidden" : "flex"}`}>
+      <aside className="no-print sticky top-0 flex h-screen w-52 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4">
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
         </Link>
@@ -101,7 +96,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
           </button>
         </div>
       </aside>
-      <main className={`min-w-0 flex-1 px-6 pb-6 ${full ? "pt-20" : "pt-16"}`}>{children}</main>
+      <main className="min-w-0 flex-1 px-6 pb-6 pt-16">{children}</main>
     </div>
   );
 }
