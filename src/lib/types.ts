@@ -1,6 +1,6 @@
 export type Site = { id: string; code: string; name: string; address: string | null };
 export type Location = { id: string; site_id: string; name: string };
-export type Category = { id: string; name: string; sort_order: number };
+export type Category = { id: string; parent_id: string | null; name: string; sort_order: number };
 
 export type Item = {
   id: string;

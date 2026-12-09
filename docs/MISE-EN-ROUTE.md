@@ -1,5 +1,7 @@
 # Mise en route
 
+Projet Supabase déjà créé : `AYNIL Rent Manager` (organisation AYNIL, région Paris `eu-west-3`), URL `https://yayeouqpssemptjamtim.supabase.co`. Schéma appliqué. Il reste les étapes 3 (comptes) et 5 (Vercel).
+
 ## 1. Créer le projet Supabase
 
 Sur supabase.com : New project (région Europe, ex. Paris `eu-west-3`). Noter le mot de passe de la base.

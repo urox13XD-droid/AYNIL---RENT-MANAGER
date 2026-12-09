@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import { ItemSearch } from "@/components/ItemSearch";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { DEVICE_STATUS, eur, fmtDate } from "@/lib/format";
+import { categoryPath, DEVICE_STATUS, eur, fmtDate, sortedCategories } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
 import type { Category, DeviceStatus, Item, Location } from "@/lib/types";
@@ -44,7 +44,7 @@ export default function ItemPage() {
     if (!siteId) return;
     const [i, c, l, d, a, s] = await Promise.all([
       db().from("items").select("*").eq("id", id).single(),
-      db().from("categories").select("*").order("name"),
+      db().from("categories").select("*"),
       db().from("locations").select("*").eq("site_id", siteId).order("name"),
       db().from("device_now").select("*").eq("item_id", id).eq("site_id", siteId).order("serial_number"),
       db().from("item_accessories").select("id, child_item_id, quantity, items:child_item_id(name)").eq("parent_item_id", id).order("sort_order"),
@@ -156,9 +156,9 @@ export default function ItemPage() {
             <Field label="Catégorie">
               <select className={inputCls} value={item.category_id ?? ""} onChange={(e) => set("category_id", e.target.value || null)}>
                 <option value="">—</option>
-                {cats.map((c) => (
+                {sortedCategories(cats).map((c) => (
                   <option key={c.id} value={c.id}>
-                    {c.name}
+                    {categoryPath(cats, c.id)}
                   </option>
                 ))}
               </select>

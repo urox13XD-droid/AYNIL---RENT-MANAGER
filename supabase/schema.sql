@@ -42,10 +42,14 @@ create table if not exists profiles (
 -- ---------------------------------------------------------------------
 -- 3. CATALOGUE
 -- ---------------------------------------------------------------------
+-- catégorie (parent_id null) et sous-catégorie (parent_id = catégorie)
+-- ex: MÉCANIQUE > MATTE BOX, FILTRES > 4x5.650
 create table if not exists categories (
   id          uuid primary key default gen_random_uuid(),
-  name        text not null unique,              -- ex: CAMÉRA, OPTIQUE, MÉCANIQUE, MONITORING
-  sort_order  int not null default 0
+  parent_id   uuid references categories(id) on delete cascade,
+  name        text not null,
+  sort_order  int not null default 0,
+  unique nulls not distinct (parent_id, name)
 );
 
 -- un "article" = une référence du catalogue (ex: ARRI LMB-25 CLIP-ON)
@@ -207,7 +211,7 @@ create index if not exists reservations_job on reservations(job_id);
 
 -- la période d'une réservation suit toujours celle du job
 create or replace function sync_reservation_period() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   select tstzrange(j.starts_at, j.ends_at, '[)') into new.period from jobs j where j.id = new.job_id;
   return new;
@@ -221,7 +225,7 @@ create trigger trg_reservation_period before insert or update of job_id on reser
 -- Si un numéro de série est déjà pris sur les nouvelles dates, la contrainte
 -- EXCLUDE fait échouer toute la modification : rien n'est enregistré à moitié.
 create or replace function propagate_job_period() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 begin
   if new.starts_at <> old.starts_at or new.ends_at <> old.ends_at then
     update reservations set period = tstzrange(new.starts_at, new.ends_at, '[)')
@@ -239,7 +243,7 @@ create trigger trg_job_period after update on jobs
 
 -- interdit de réserver une unité HS / en maintenance
 create or replace function check_device_rentable() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 declare s text;
 begin
   if new.state in ('reserved','out') then
@@ -283,7 +287,7 @@ create table if not exists counters (
 );
 
 create or replace function next_counter(k text) returns int
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 declare v int;
 begin
   insert into counters(key, value) values (k, 1)
@@ -293,7 +297,7 @@ begin
 end $$;
 
 create or replace function set_project_number() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 declare yy text := to_char(now(), 'YY');
 begin
   if new.number is null then
@@ -307,7 +311,7 @@ create trigger trg_project_number before insert on projects
   for each row execute function set_project_number();
 
 create or replace function set_job_number() returns trigger
-language plpgsql as $$
+language plpgsql set search_path = public as $$
 declare pnum text;
 begin
   if new.number is null then
@@ -374,7 +378,7 @@ returns table (
   device_id uuid, serial_number text, barcode text, status text, location_name text,
   available boolean, conflict_job_id uuid, conflict_job_number text, conflict_job_name text
 )
-language sql stable as $$
+language sql stable set search_path = public as $$
   select d.id, d.serial_number, d.barcode, d.status, l.name,
          (d.status = 'ok' and c.job_id is null) as available,
          c.job_id, c.number, c.name
@@ -395,7 +399,7 @@ $$;
 -- quantité disponible d'un article non sérialisé sur une période
 -- (approche prudente : somme de tout ce qui chevauche la période)
 create or replace function quantity_available(p_item uuid, p_from timestamptz, p_to timestamptz, p_site uuid, p_exclude_job uuid default null)
-returns int language sql stable as $$
+returns int language sql stable set search_path = public as $$
   select coalesce((select sum(quantity) from stock_levels where item_id = p_item and site_id = p_site), 0)
        - coalesce((
            select sum(jl.quantity) from job_lines jl join jobs j on j.id = jl.job_id
@@ -409,7 +413,7 @@ $$;
 -- ajoute un article dans une liste + ses articles associés, en une seule transaction
 create or replace function add_item_to_job(p_job uuid, p_item uuid, p_qty int default 1,
                                            p_group text default null, p_with_accessories boolean default true)
-returns uuid language plpgsql as $$
+returns uuid language plpgsql set search_path = public as $$
 declare
   v_line uuid;
   v_order int;
@@ -467,7 +471,7 @@ begin
   values (new.id,
           split_part(new.email, '@', 1),
           coalesce(new.raw_user_meta_data->>'display_name', split_part(new.email, '@', 1)),
-          coalesce(new.raw_user_meta_data->>'role', 'user'))
+          'user')  -- le rôle se change à la main dans la table profiles, jamais à l'inscription
   on conflict (id) do nothing;
   return new;
 end $$;
@@ -475,6 +479,11 @@ end $$;
 drop trigger if exists on_auth_user_created on auth.users;
 create trigger on_auth_user_created after insert on auth.users
   for each row execute function handle_new_user();
+
+-- fonctions privilégiées : jamais appelables directement via l'API
+revoke execute on function handle_new_user() from public, anon, authenticated;
+revoke execute on function is_writer() from public, anon;
+grant execute on function is_writer() to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 10. TEMPS RÉEL : les postes ouverts reçoivent les changements instantanément
@@ -486,6 +495,11 @@ begin
     begin alter publication supabase_realtime add table job_lines;    exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table jobs;         exception when duplicate_object then null; end;
     begin alter publication supabase_realtime add table devices;      exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table items;        exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table categories;   exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table stock_levels; exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table projects;     exception when duplicate_object then null; end;
+    begin alter publication supabase_realtime add table clients;      exception when duplicate_object then null; end;
   end if;
 end $$;
 

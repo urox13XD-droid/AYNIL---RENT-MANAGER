@@ -45,3 +45,21 @@ export const DEVICE_STATUS: Record<DeviceStatus | "out" | "in_stock", { label: s
   lost: { label: "Perdu", color: "#ffd5d2" },
   sold: { label: "Vendu", color: "#d9d9d9" },
 };
+
+/** libellé "CATÉGORIE › SOUS-CATÉGORIE" */
+export function categoryPath(cats: { id: string; parent_id: string | null; name: string }[], id: string | null): string {
+  const c = cats.find((x) => x.id === id);
+  if (!c) return "";
+  const parent = c.parent_id ? cats.find((x) => x.id === c.parent_id) : null;
+  return parent ? `${parent.name} › ${c.name}` : c.name;
+}
+
+/** catégories triées : chaque catégorie suivie de ses sous-catégories */
+export function sortedCategories<T extends { id: string; parent_id: string | null; name: string; sort_order: number }>(cats: T[]): T[] {
+  const by = (a: T, b: T) => a.sort_order - b.sort_order || a.name.localeCompare(b.name);
+  const out: T[] = [];
+  for (const top of cats.filter((c) => !c.parent_id).sort(by)) {
+    out.push(top, ...cats.filter((c) => c.parent_id === top.id).sort(by));
+  }
+  return out;
+}
