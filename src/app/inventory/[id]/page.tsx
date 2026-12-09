@@ -99,11 +99,11 @@ export default function ItemPage() {
   }
 
   async function removeItem() {
-    if (!item || !confirm(`Supprimer définitivement « ${item.name} » (avec ses n° de série et son stock) ?`)) return;
+    if (!item || !confirm(`Supprimer « ${item.name} » ?`)) return;
     const { error } = await db().from("items").delete().eq("id", id);
     if (!error) return router.push("/inventory");
     if (error.code === "23503") {
-      if (confirm("Article utilisé dans un job ou comme article associé : suppression impossible sans casser l'historique.\n\nL'archiver à la place ?")) {
+      if (confirm("Article utilisé dans un job, suppression impossible. L'archiver ?")) {
         await db().from("items").update({ archived: true }).eq("id", id);
         router.push("/inventory");
       }
@@ -146,7 +146,7 @@ export default function ItemPage() {
   async function setSerialized(v: boolean) {
     if (!item) return;
     const qty = stock.reduce((t, x) => t + x.quantity, 0);
-    if (v && qty > 0 && !confirm(`Passer en suivi par n° de série : l'inventaire sera le nombre de n° de série saisis (au lieu de la quantité ${qty}). Continuer ?`)) return;
+    if (v && qty > 0 && !confirm(`Passer en suivi par n° de série ? La quantité ${qty} sera remplacée par les n° saisis.`)) return;
     setItem({ ...item, serialized: v });
     await run(db().from("items").update({ serialized: v }).eq("id", id));
   }
@@ -160,7 +160,7 @@ export default function ItemPage() {
         / {item.ref ?? "article"}
       </div>
       <PageTitle
-        sub={item.serialized ? `${devices.filter((d) => d.status !== "sold" && d.status !== "lost").length} unités suivies par n° de série` : "Article géré en quantité"}
+        sub={item.serialized ? `${devices.filter((d) => d.status !== "sold" && d.status !== "lost").length} unités suivies par n° de série` : "Géré en quantité"}
         actions={
           <>
             {isAdmin && (
@@ -217,17 +217,15 @@ export default function ItemPage() {
               <textarea className={inputCls} rows={2} value={item.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
             </Field>
             <label className="col-span-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={item.serialized} onChange={(e) => setSerialized(e.target.checked)} /> Suivi par numéro de
-              série (sinon : géré en quantité)
+              <input type="checkbox" checked={item.serialized} onChange={(e) => setSerialized(e.target.checked)} /> Suivi par numéro de série
             </label>
             <label className="col-span-2 flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={item.archived} onChange={(e) => set("archived", e.target.checked)} /> Archivé (n&apos;apparaît plus dans
-              l&apos;inventaire ni dans la recherche)
+              <input type="checkbox" checked={item.archived} onChange={(e) => set("archived", e.target.checked)} /> Archivé
             </label>
           </div>
         </Card>
 
-        <Card title="Articles associés" actions={<span className="text-[10px] font-bold uppercase text-black/50">ajoutés automatiquement</span>}>
+        <Card title="Articles associés" actions={null}>
           <div className="mb-3">
             <ItemSearch
               placeholder="Associer un accessoire…"
@@ -408,7 +406,7 @@ export default function ItemPage() {
           </Card>
         )}
       </div>
-      <div className="mt-4 text-xs text-black/40">Valeur d&apos;achat du parc pour cet article : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
+      <div className="mt-4 text-xs text-black/40">Valeur d&apos;achat : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
     </div>
   );
 }

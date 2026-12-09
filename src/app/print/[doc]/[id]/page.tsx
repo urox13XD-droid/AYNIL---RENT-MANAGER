@@ -152,7 +152,7 @@ export default function PrintPage() {
                 )}
               </>
             )}
-            <dt className="border-t-2 border-black pt-1 font-bold">Total HT {totals.isFixed && "(forfait)"}</dt>
+            <dt className="border-t-2 border-black pt-1 font-bold">Total HT {totals.isFixed && "forfait"}</dt>
             <dd className="border-t-2 border-black pt-1 text-right font-bold">{eur(totals.totalHT)}</dd>
             <dt>TVA {quote.vat_pct} %</dt>
             <dd className="text-right">{eur(totals.vat)}</dd>

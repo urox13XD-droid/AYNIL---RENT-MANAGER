@@ -21,10 +21,10 @@ export const COMPANY_NAME = process.env.NEXT_PUBLIC_COMPANY_NAME || "AYNIL";
 export function humanError(e: { message?: string; code?: string } | null | undefined): string {
   if (!e) return "";
   const m = e.message ?? "";
-  if (m.includes("reservations_no_overlap")) return "Ce numéro de série est déjà réservé sur ces dates (quelqu'un l'a peut-être pris entre-temps).";
+  if (m.includes("reservations_no_overlap")) return "N° de série déjà réservé sur ces dates.";
   if (m.includes("Unité non disponible")) return m;
-  if (e.code === "23503") return "Impossible : cet élément est utilisé ailleurs.";
-  if (e.code === "23505") return "Existe déjà (doublon).";
+  if (e.code === "23503") return "Utilisé ailleurs, suppression impossible.";
+  if (e.code === "23505") return "Existe déjà.";
   if (e.code === "42501") return "Droits insuffisants.";
   return m;
 }

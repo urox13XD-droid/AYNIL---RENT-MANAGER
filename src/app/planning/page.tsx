@@ -102,7 +102,7 @@ export default function PlanningPage() {
 
   return (
     <div>
-      <PageTitle sub="Mise à jour en temps réel. Cliquer une barre ouvre le job.">Planning</PageTitle>
+      <PageTitle>Planning</PageTitle>
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <button className="rounded-lg border-2 border-black px-2 py-1 font-bold" onClick={() => setFrom(new Date(from.getTime() - 7 * DAY))}>
           ◀
@@ -120,7 +120,7 @@ export default function PlanningPage() {
           <option value={31}>1 mois</option>
           <option value={62}>2 mois</option>
         </select>
-        <input className={`${inputCls} max-w-xs`} placeholder="Afficher un article (même sans résa)…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputCls} max-w-xs`} placeholder="Afficher un article…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {byItem.length === 0 ? (
@@ -220,8 +220,7 @@ export default function PlanningPage() {
             <span className="inline-block h-3 w-5 rounded border border-black" style={{ backgroundColor: JOB_STATUS[s].color }} /> {JOB_STATUS[s].label}
           </span>
         ))}
-        <span>● = unité physiquement sortie</span>
-        <span>Chiffre en tête d&apos;article = unités dispo ce jour</span>
+        <span>● Sorti</span>
       </div>
     </div>
   );

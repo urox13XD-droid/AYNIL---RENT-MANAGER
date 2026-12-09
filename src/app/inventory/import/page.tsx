@@ -143,7 +143,7 @@ export default function ImportPage() {
         </Link>{" "}
         / Import
       </div>
-      <PageTitle sub="Fichier CSV : Sous-catégorie ; Nom ; Prix location / jour ; Inventaire. Un article déjà présent (même nom, même catégorie) est mis à jour, pas dupliqué.">
+      <PageTitle sub="CSV : Sous-catégorie ; Nom ; Prix location / jour ; Inventaire">
         Importer des articles
       </PageTitle>
 
@@ -158,8 +158,7 @@ export default function ImportPage() {
           }}
         >
           <span className="font-display text-xl uppercase">{fileName || "Glisser le fichier CSV ici"}</span>
-          <span className="text-xs text-black/50">ou cliquer pour choisir</span>
-          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} />
+                    <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => e.target.files?.[0] && load(e.target.files[0])} />
         </label>
 
         <div className="mt-4 flex flex-col gap-3">

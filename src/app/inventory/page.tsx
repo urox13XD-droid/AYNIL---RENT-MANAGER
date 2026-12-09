@@ -24,12 +24,12 @@ export default function InventoryPage() {
   const isAdmin = useAuth().profile?.role === "admin";
 
   async function remove(r: InventoryRow) {
-    if (!confirm(`Supprimer définitivement « ${r.name} » de l'inventaire ?`)) return;
+    if (!confirm(`Supprimer « ${r.name} » ?`)) return;
     setError(null);
     const { error } = await db().from("items").delete().eq("id", r.item_id);
     if (error) {
       if (error.code === "23503") {
-        if (confirm(`« ${r.name} » est utilisé dans un job ou comme article associé : impossible de le supprimer sans casser l'historique.\n\nL'archiver à la place (il disparaît de l'inventaire et de la recherche) ?`)) {
+        if (confirm(`« ${r.name} » est utilisé dans un job, suppression impossible. L'archiver ?`)) {
           await db().from("items").update({ archived: true }).eq("id", r.item_id);
         }
       } else setError(humanError(error));
@@ -154,7 +154,7 @@ export default function InventoryPage() {
                       {isAdmin && (
                         <td className="text-right">
                           <button
-                            title="Supprimer (admin)"
+                            title="Supprimer"
                             className="px-1 text-lg font-black leading-none text-black/30 hover:text-red-600"
                             onClick={(e) => {
                               e.stopPropagation();
@@ -231,7 +231,7 @@ function NewItemModal({ open, onClose, cats, onCreated }: { open: boolean; onClo
             ))}
           </select>
         </Field>
-        <Field label="Nouvelle sous-catégorie (dans la catégorie choisie)">
+        <Field label="Nouvelle sous-catégorie">
           <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="MATTE BOX" />
         </Field>
         <Field label="Prix location / jour HT">
@@ -242,7 +242,7 @@ function NewItemModal({ open, onClose, cats, onCreated }: { open: boolean; onClo
         </Field>
         <label className="col-span-2 flex items-center gap-2 text-sm">
           <input type="checkbox" checked={f.serialized} onChange={(e) => setF({ ...f, serialized: e.target.checked })} />
-          Suivi par numéro de série (décocher pour les consommables / petites pièces gérées en quantité)
+          Suivi par numéro de série
         </label>
         <div className="col-span-2 flex flex-col gap-3">
           <ErrorBox error={error} />

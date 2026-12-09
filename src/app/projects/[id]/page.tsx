@@ -60,7 +60,7 @@ export default function ProjectPage() {
 
       <Card title="Jobs">
         {jobs.length === 0 ? (
-          <Empty>Aucun job. Créer par exemple « Essais 17 oct » puis « Tournage ».</Empty>
+          <Empty>Aucun job</Empty>
         ) : (
           <table className="grid-table">
             <thead>
@@ -122,10 +122,10 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Essais 17 oct" autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Début (prépa / départ)">
+          <Field label="Début">
             <input className={inputCls} type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
           </Field>
-          <Field label="Fin (retour)">
+          <Field label="Fin">
             <input className={inputCls} type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
           </Field>
         </div>

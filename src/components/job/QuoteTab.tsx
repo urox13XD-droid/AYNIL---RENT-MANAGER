@@ -3,11 +3,10 @@
 import { useState } from "react";
 import { Button, Card, Empty, Field, inputCls } from "@/components/ui";
 import { computeQuote, orderLines } from "@/lib/pricing";
-import { daysBetween, eur } from "@/lib/format";
-import type { Job, JobLine, Quote } from "@/lib/types";
+import { eur } from "@/lib/format";
+import type { JobLine, Quote } from "@/lib/types";
 
 export function QuoteTab({
-  job,
   lines,
   quotes,
   onCreate,
@@ -15,7 +14,6 @@ export function QuoteTab({
   onDelete,
   onUpdateLine,
 }: {
-  job: Job;
   lines: JobLine[];
   quotes: Quote[];
   onCreate: (from?: Quote) => void;
@@ -41,7 +39,6 @@ export function QuoteTab({
           <button className="font-bold underline" onClick={() => onCreate()}>
             Créer l&apos;option A
           </button>
-          <div className="mt-1 text-xs">Durée du job : {daysBetween(job.starts_at, job.ends_at)} jour(s)</div>
         </Empty>
       </Card>
     );
@@ -131,7 +128,7 @@ export function QuoteTab({
           <Field label="Nom de l'option">
             <input className={inputCls} value={draft.label} onChange={(e) => set("label", e.target.value)} onBlur={() => commit({ label: draft.label })} />
           </Field>
-          <Field label={`Jours facturés (durée réelle : ${daysBetween(job.starts_at, job.ends_at)} j)`}>
+          <Field label="Jours facturés">
             <input
               className={inputCls}
               type="number"
@@ -197,7 +194,7 @@ export function QuoteTab({
             />
             Afficher les articles associés
           </label>
-          <Field label="Notes (imprimées)">
+          <Field label="Notes">
             <textarea className={inputCls} rows={2} value={draft.notes ?? ""} onChange={(e) => set("notes", e.target.value)} onBlur={() => commit({ notes: draft.notes })} />
           </Field>
 
@@ -216,7 +213,7 @@ export function QuoteTab({
                 <dd className="text-right">{eur(totals.insurance)}</dd>
               </>
             )}
-            <dt className="font-bold">Total HT {totals.isFixed && "(forfait)"}</dt>
+            <dt className="font-bold">Total HT {totals.isFixed && "forfait"}</dt>
             <dd className="text-right font-bold">{eur(totals.totalHT)}</dd>
             <dt>TVA {draft.vat_pct} %</dt>
             <dd className="text-right">{eur(totals.vat)}</dd>

@@ -62,7 +62,7 @@ export function LinesTab({
         </div>
 
         {ordered.length === 0 ? (
-          <Empty>Liste vide. Rechercher un article ci-dessus.</Empty>
+          <Empty>Liste vide</Empty>
         ) : (
           <table className="grid-table">
             <thead>
@@ -135,7 +135,7 @@ export function LinesTab({
                     </td>
                     <td className="text-right">
                       <button
-                        title={l.parent_line_id ? "Retirer" : "Retirer (avec ses associés)"}
+                        title="Retirer"
                         className="font-black hover:opacity-50"
                         onClick={(e) => {
                           e.stopPropagation();

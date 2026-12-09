@@ -52,8 +52,8 @@ export default function JobPage() {
 
   async function saveDates() {
     if (!dates.start || !dates.end || dates.end <= dates.start) return setError("Dates invalides.");
-    const ok = await run(db().from("jobs").update({ starts_at: fromLocalInput(dates.start), ends_at: fromLocalInput(dates.end) }).eq("id", id));
-    if (!ok) setError((e) => `${e} Les dates n'ont pas été modifiées.`);
+    await run(db().from("jobs").update({ starts_at: fromLocalInput(dates.start), ends_at: fromLocalInput(dates.end) }).eq("id", id));
+    
   }
 
   async function setStatus(status: JobStatus) {
@@ -114,10 +114,6 @@ export default function JobPage() {
           </Field>
         </div>
       </div>
-      <div className="mb-3 text-xs text-black/50">
-        {daysBetween(job.starts_at, job.ends_at)} jour(s) bloqués au planning · Passer en « Dehors » marque toutes les unités chargées comme sorties ; « Rentré » les
-        remet au stock.
-      </div>
 
       <ErrorBox error={error} />
 
@@ -167,7 +163,6 @@ export default function JobPage() {
 
       {tab === "devis" && (
         <QuoteTab
-          job={job}
           lines={lines}
           quotes={quotes}
           onCreate={(from) => {
@@ -195,12 +190,9 @@ export default function JobPage() {
       {tab === "documents" && (
         <Card title="Documents">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <DocLink href={`/print/liste/${id}`} title="Liste matériel" desc="Sans prix, avec n° de série et associés" />
-            <DocLink href={`/print/bl/${id}`} title="Bon de livraison" desc="Avec articles associés" />
-            <DocLink href={`/print/bl-simple/${id}`} title="Bon de livraison" desc="Sans articles associés" />
-            <div className="rounded-xl border-2 border-dashed border-black/30 p-4 text-sm text-black/50">
-              Devis : onglet Devis → « Imprimer / PDF » sur l&apos;option voulue.
-            </div>
+            <DocLink href={`/print/liste/${id}`} title="Liste matériel" desc="Sans prix" />
+            <DocLink href={`/print/bl/${id}`} title="Bon de livraison" desc="Avec associés" />
+            <DocLink href={`/print/bl-simple/${id}`} title="Bon de livraison" desc="Sans associés" />
           </div>
           <div className="mt-4 flex flex-wrap gap-2 text-xs">
             {quotes.map((q) => (

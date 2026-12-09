@@ -49,7 +49,7 @@ export function SerialPanel({
   useRealtime(["reservations", "devices", "job_lines"], load, `panel-${line?.id}`);
 
   if (!line) {
-    return <Empty>Sélectionner une ligne pour voir les numéros de série disponibles</Empty>;
+    return <Empty>Sélectionner une ligne</Empty>;
   }
 
   const mine = reservations.filter((r) => r.job_line_id === line.id && r.state !== "cancelled");
@@ -58,9 +58,8 @@ export function SerialPanel({
     return (
       <div className="text-sm">
         <div className="font-display text-lg uppercase">{line.items?.name}</div>
-        <p className="mt-2">Article géré en quantité.</p>
         <p className="mt-1">
-          Disponible sur la période (hors ce job) : <b>{qtyAvail ?? "…"}</b>
+          Dispo : <b>{qtyAvail ?? "…"}</b>
         </p>
         {qtyAvail !== null && line.quantity > qtyAvail && <Badge color="#ffd5d2">Manque {line.quantity - qtyAvail}</Badge>}
       </div>
@@ -124,7 +123,7 @@ export function SerialPanel({
 
       <label className="flex items-center gap-1.5 text-xs font-semibold">
         <input type="checkbox" checked={showBusy} onChange={(e) => setShowBusy(e.target.checked)} />
-        Afficher les n° déjà sur un job / indisponibles ({busy.length})
+        Afficher les n° pris ({busy.length})
       </label>
       {showBusy && (
         <ul className="flex flex-col gap-1">
