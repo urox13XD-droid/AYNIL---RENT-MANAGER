@@ -83,6 +83,7 @@ export default function ItemPage() {
         daily_rate: Number(item.daily_rate || 0),
         purchase_price: item.purchase_price === null || (item.purchase_price as unknown) === "" ? null : Number(item.purchase_price),
         notes: item.notes || null,
+        serialized: item.serialized,
         archived: item.archived,
         updated_at: new Date().toISOString(),
       })
@@ -179,6 +180,10 @@ export default function ItemPage() {
             <Field label="Notes" className="col-span-2">
               <textarea className={inputCls} rows={2} value={item.notes ?? ""} onChange={(e) => set("notes", e.target.value)} />
             </Field>
+            <label className="col-span-2 flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={item.serialized} onChange={(e) => set("serialized", e.target.checked)} /> Suivi par numéro de
+              série (sinon : géré en quantité)
+            </label>
             <label className="col-span-2 flex items-center gap-2 text-sm">
               <input type="checkbox" checked={item.archived} onChange={(e) => set("archived", e.target.checked)} /> Archivé (n&apos;apparaît plus dans
               l&apos;inventaire ni dans la recherche)
