@@ -1,8 +1,8 @@
 -- =====================================================================
 -- AYNIL RENT MANAGER — schéma Postgres (Supabase)
 -- À coller dans Supabase > SQL Editor > New query > Run.
--- Idempotent sur une base vide. Pour les évolutions suivantes : fichiers
--- de migration numérotés dans supabase/migrations/.
+-- Idempotent sur une base vide. Ensuite, exécuter dans l'ordre les fichiers
+-- supabase/migrations/003_*.sql et suivants (002 est déjà inclus ici).
 -- =====================================================================
 
 create extension if not exists btree_gist;   -- contrainte anti double-réservation

@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import { db } from "@/lib/supabase";
+import { OptionsModal, type OptionRow } from "./OptionsModal";
 import { ItemSearch } from "@/components/ItemSearch";
 import { Badge, Card, Empty, inputCls } from "@/components/ui";
 import { groupStarts, orderLines } from "@/lib/pricing";
@@ -53,11 +55,31 @@ export function LinesTab({
     ? { id: selectedLine.item_id, name: selectedLine.items?.name ?? "", serialized: !!selectedLine.items?.serialized }
     : pickedItem;
 
+  const [proposal, setProposal] = useState<{ title: string; options: OptionRow[] } | null>(null);
+
+  // après l'ajout d'un article : proposer ses articles optionnels (cartes, hotswap…)
+  async function propose(itemId: string, mult: number) {
+    const { data } = await db()
+      .from("item_links")
+      .select("child_item_id, quantity, sort_order, parent:parent_item_id(name), child:child_item_id(name)")
+      .eq("parent_item_id", itemId)
+      .eq("kind", "option")
+      .order("sort_order");
+    const rows = (data ?? []) as unknown as { child_item_id: string; quantity: number; parent: { name: string } | null; child: { name: string } | null }[];
+    if (rows.length)
+      setProposal({
+        title: rows[0].parent?.name ?? "Options",
+        options: rows.map((r) => ({ item_id: r.child_item_id, name: r.child?.name ?? "", quantity: r.quantity * mult })),
+      });
+  }
+
   async function addItem(itemId: string) {
+    const mult = qty;
     const id = await onAdd(itemId, qty, group.trim() || null, withAcc);
     if (id) {
       setSelected(id);
       setPickedItem(null);
+      void propose(itemId, mult);
     }
     setQty(1);
   }
@@ -192,16 +214,31 @@ export function LinesTab({
           reservations={reservations}
           onReserve={async (deviceId) => {
             if (!panelItem) return;
+            const isNew = !selectedLine;
             const lineId = await onReserve(selectedLine?.id ?? null, panelItem.id, deviceId, group.trim() || null, withAcc);
             if (lineId) {
               setSelected(lineId);
               setPickedItem(null);
+              if (isNew) {
+                void propose(panelItem.id, 1);
+              }
             }
           }}
           onRelease={onRelease}
           onAddQty={() => panelItem && addItem(panelItem.id)}
         />
       </Card>
+      {proposal && (
+        <OptionsModal
+          title={proposal.title}
+          options={proposal.options}
+          onClose={() => setProposal(null)}
+          onConfirm={async (rows) => {
+            setProposal(null);
+            for (const r of rows) await onAdd(r.item_id, r.quantity, group.trim() || null, withAcc);
+          }}
+        />
+      )}
     </div>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useCallback, useRef, useState } from "react";
-import { ItemSearch } from "@/components/ItemSearch";
+import { LinkedItemsCard } from "@/components/LinkedItemsCard";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
 import { categoryPath, DEVICE_STATUS, eur, fmtDate, sortedCategories } from "@/lib/format";
@@ -24,7 +24,6 @@ type DeviceRow = {
   purchase_date: string | null;
   purchase_price: number | null;
 };
-type Accessory = { id: string; child_item_id: string; quantity: number; items: { name: string } | null };
 type Stock = { id: string; location_id: string | null; quantity: number };
 type MaintLog = { id: string; opened_at: string; closed_at: string | null; reason: string; resolution: string | null; devices: { serial_number: string } | null };
 
@@ -37,7 +36,6 @@ export default function ItemPage() {
   const [cats, setCats] = useState<Category[]>([]);
   const [locations, setLocations] = useState<Location[]>([]);
   const [devices, setDevices] = useState<DeviceRow[]>([]);
-  const [accessories, setAccessories] = useState<Accessory[]>([]);
   const [stock, setStock] = useState<Stock[]>([]);
   const [logs, setLogs] = useState<MaintLog[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -46,12 +44,11 @@ export default function ItemPage() {
 
   const load = useCallback(async () => {
     if (!siteId) return;
-    const [i, c, l, d, a, s] = await Promise.all([
+    const [i, c, l, d, s] = await Promise.all([
       db().from("items").select("*").eq("id", id).single(),
       db().from("categories").select("*"),
       db().from("locations").select("*").eq("site_id", siteId).order("name"),
       db().from("device_now").select("*").eq("item_id", id).eq("site_id", siteId).order("serial_number"),
-      db().from("item_accessories").select("id, child_item_id, quantity, items:child_item_id(name)").eq("parent_item_id", id).order("sort_order"),
       db().from("stock_levels").select("id, location_id, quantity").eq("item_id", id).eq("site_id", siteId),
     ]);
     // un rechargement (ajout de n° de série, autre poste…) ne doit pas effacer une fiche en cours de saisie
@@ -60,7 +57,6 @@ export default function ItemPage() {
     setLocations((l.data ?? []) as Location[]);
     const devs = (d.data ?? []) as DeviceRow[];
     setDevices(devs);
-    setAccessories((a.data ?? []) as unknown as Accessory[]);
     setStock((s.data ?? []) as Stock[]);
     if (devs.length) {
       const { data } = await db()
@@ -225,46 +221,11 @@ export default function ItemPage() {
           </div>
         </Card>
 
-        <Card title="Articles associés" actions={null}>
-          <div className="mb-3">
-            <ItemSearch
-              placeholder="Associer un accessoire…"
-              exclude={[id, ...accessories.map((a) => a.child_item_id)]}
-              onPick={(h) => run(db().from("item_accessories").insert({ parent_item_id: id, child_item_id: h.id, quantity: 1, sort_order: accessories.length }))}
-            />
-          </div>
-          {accessories.length === 0 ? (
-            <Empty>Aucun article associé</Empty>
-          ) : (
-            <table className="grid-table">
-              <tbody>
-                {accessories.map((a) => (
-                  <tr key={a.id}>
-                    <td className="w-20">
-                      <input
-                        type="number"
-                        min={1}
-                        className={`${inputCls} py-0.5`}
-                        defaultValue={a.quantity}
-                        onBlur={(e) => run(db().from("item_accessories").update({ quantity: Number(e.target.value) || 1 }).eq("id", a.id))}
-                      />
-                    </td>
-                    <td>
-                      <Link href={`/inventory/${a.child_item_id}`} className="hover:underline">
-                        {a.items?.name}
-                      </Link>
-                    </td>
-                    <td className="w-10 text-right">
-                      <button className="font-black hover:opacity-50" onClick={() => run(db().from("item_accessories").delete().eq("id", a.id))}>
-                        ×
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </Card>
+        <div className="flex flex-col gap-5">
+          <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Associer un accessoire…" />
+          <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Ajouter un article lié…" />
+          <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Ajouter une proposition…" />
+        </div>
 
         {item.serialized ? (
           <Card title="Numéros de série" className="xl:col-span-2" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
