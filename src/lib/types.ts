@@ -52,6 +52,11 @@ export type Job = {
   starts_at: string;
   ends_at: string;
   status: JobStatus;
+  tests_start?: string | null;
+  tests_end?: string | null;
+  shoot_start?: string | null;
+  shoot_end?: string | null;
+  return_at?: string | null;
   notes: string | null;
   projects?: { name: string; number: string; clients?: { name: string } | null } | null;
 };

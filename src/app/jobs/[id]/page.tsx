@@ -7,9 +7,10 @@ import { LinesTab } from "@/components/job/LinesTab";
 import { QuoteTab } from "@/components/job/QuoteTab";
 import { Badge, Button, Card, ErrorBox, Field, inputCls } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { daysBetween, fromLocalInput, JOB_STATUS, toLocalInput } from "@/lib/format";
+import { daysBetween, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useJobActions } from "@/lib/useJobActions";
+import { EMPTY_PERIODS, JobPeriodsFields, periodsFromJob, periodsToRow, type Periods } from "@/components/job/JobPeriods";
 import type { Job, JobGroup, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
 
 type Tab = "liste" | "devis" | "documents";
@@ -23,7 +24,7 @@ export default function JobPage() {
   const [groups, setGroups] = useState<JobGroup[]>([]);
   const [tab, setTab] = useState<Tab>("liste");
   const [error, setError] = useState<string | null>(null);
-  const [dates, setDates] = useState({ start: "", end: "" });
+  const [dates, setDates] = useState<Periods>(EMPTY_PERIODS);
 
   const load = useCallback(async () => {
     const [j, l, r, q, g] = await Promise.all([
@@ -36,7 +37,7 @@ export default function JobPage() {
     setGroups((g.data ?? []) as JobGroup[]);
     const jj = j.data as Job;
     setJob(jj);
-    if (jj) setDates({ start: toLocalInput(jj.starts_at), end: toLocalInput(jj.ends_at) });
+    if (jj) setDates(periodsFromJob(jj));
     setLines((l.data ?? []) as JobLine[]);
     setReservations((r.data ?? []) as Reservation[]);
     setQuotes((q.data ?? []) as Quote[]);
@@ -56,9 +57,9 @@ export default function JobPage() {
   if (!job) return <div className="text-sm text-black/50">Chargement…</div>;
 
   async function saveDates() {
-    if (!dates.start || !dates.end || dates.end <= dates.start) return setError("Dates invalides.");
-    await run(db().from("jobs").update({ starts_at: fromLocalInput(dates.start), ends_at: fromLocalInput(dates.end) }).eq("id", id));
-    
+    const { row, error: perr } = periodsToRow(dates);
+    if (perr) return setError(perr);
+    await run(db().from("jobs").update(row).eq("id", id));
   }
 
   async function setStatus(status: JobStatus) {
@@ -71,7 +72,7 @@ export default function JobPage() {
     await run(db().from("jobs").update({ status }).eq("id", id));
   }
 
-  const datesDirty = dates.start !== toLocalInput(job.starts_at) || dates.end !== toLocalInput(job.ends_at);
+  const datesDirty = JSON.stringify(dates) !== JSON.stringify(periodsFromJob(job));
 
   return (
     <div>
@@ -92,12 +93,7 @@ export default function JobPage() {
           <div className="mt-1 text-sm text-black/60">{job.projects?.clients?.name}</div>
         </div>
         <div className="flex flex-wrap items-end gap-2">
-          <Field label="Début">
-            <input className={inputCls} type="datetime-local" value={dates.start} onChange={(e) => setDates({ ...dates, start: e.target.value })} />
-          </Field>
-          <Field label="Fin">
-            <input className={inputCls} type="datetime-local" value={dates.end} onChange={(e) => setDates({ ...dates, end: e.target.value })} />
-          </Field>
+          <JobPeriodsFields value={dates} onChange={setDates} />
           {datesDirty && (
             <Button variant="solid" onClick={saveDates}>
               Appliquer

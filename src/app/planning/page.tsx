@@ -157,7 +157,7 @@ export default function PlanningPage() {
                     {days.map((d) => {
                       const n = freeOnDay(devices, d);
                       return (
-                        <div key={d.getTime()} className="border-r border-black/10 py-1 text-center text-xs font-bold" style={{ backgroundColor: n <= 0 ? "#ffd5d2" : n === 1 ? "#fedec8" : "transparent" }}>
+                        <div key={d.getTime()} className="border-r border-black/10 py-1 text-center text-xs font-bold" style={{ backgroundColor: n < 0 ? "#f59b8f" : n === 0 ? "#fedec8" : "transparent" }}>
                           {n}
                         </div>
                       );

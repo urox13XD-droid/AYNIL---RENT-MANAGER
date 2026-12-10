@@ -5,9 +5,10 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Modal } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { fmtDateTime, fromLocalInput, JOB_STATUS } from "@/lib/format";
+import { fmtDateTime, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
+import { EMPTY_PERIODS, JobPeriodsFields, periodsToRow, type Periods } from "@/components/job/JobPeriods";
 import type { Client, Job, Project } from "@/lib/types";
 
 export default function ProjectPage() {
@@ -44,13 +45,13 @@ export default function ProjectPage() {
         </Link>{" "}
         / {project.number}
       </div>
-      <div className="mb-5 flex flex-wrap items-end gap-x-8 gap-y-4">
+      <div className="mb-5 flex flex-wrap items-start gap-x-8 gap-y-4">
         <div className="min-w-[200px]">
           <h1 className="font-display text-3xl uppercase leading-none tracking-wide">{project.name}</h1>
           <div className="mt-1 text-sm text-black/60">{project.clients?.name ?? "Sans client"}</div>
         </div>
         <ProjectForm key={project.id} project={project} onSaved={load} />
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex gap-2 pt-3">
           <Button onClick={toggleArchive}>{project.archived ? "Désarchiver" : "Archiver"}</Button>
           <Button variant="solid" onClick={() => setOpen(true)}>
             + Nouveau job
@@ -99,16 +100,17 @@ export default function ProjectPage() {
 function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; onClose: () => void; projectId: string; onCreated: (id: string) => void }) {
   const { siteId } = useSites();
   const [name, setName] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [periods, setPeriods] = useState<Periods>(EMPTY_PERIODS);
   const [error, setError] = useState<string | null>(null);
 
   async function create() {
     setError(null);
     if (!siteId) return setError("Aucune agence configurée.");
+    const { row, error: perr } = periodsToRow(periods);
+    if (perr) return setError(perr);
     const { data, error } = await db()
       .from("jobs")
-      .insert({ project_id: projectId, name: name.trim(), site_id: siteId, starts_at: fromLocalInput(start), ends_at: fromLocalInput(end) })
+      .insert({ project_id: projectId, name: name.trim(), site_id: siteId, ...row })
       .select("id")
       .single();
     if (error) return setError(humanError(error));
@@ -121,16 +123,9 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
         <Field label="Nom du job">
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Début">
-            <input className={inputCls} type="datetime-local" value={start} onChange={(e) => setStart(e.target.value)} />
-          </Field>
-          <Field label="Fin">
-            <input className={inputCls} type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
-          </Field>
-        </div>
+        <JobPeriodsFields value={periods} onChange={setPeriods} />
         <ErrorBox error={error} />
-        <Button variant="solid" onClick={create} disabled={!name.trim() || !start || !end || end <= start}>
+        <Button variant="solid" onClick={create} disabled={!name.trim() || !periods.shootStart || !periods.shootEnd}>
           Créer
         </Button>
       </div>
@@ -174,7 +169,7 @@ function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => vo
   const label = "mb-0.5 block text-[9px] font-bold uppercase tracking-[0.15em] text-black/50";
 
   return (
-    <div className="grid min-w-[420px] flex-1 grid-cols-[1fr_1fr_2fr] gap-2">
+    <div className="grid min-w-[420px] flex-1 grid-cols-[1fr_1fr_2fr] items-start gap-2">
       <label>
         <span className={label}>Nom</span>
         <input className={small} defaultValue={project.name} onBlur={(e) => e.target.value.trim() && e.target.value !== project.name && save({ name: e.target.value.trim() })} />
@@ -214,7 +209,23 @@ function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => vo
       </label>
       <label>
         <span className={label}>Notes</span>
-        <input className={small} defaultValue={project.notes ?? ""} onBlur={(e) => e.target.value !== (project.notes ?? "") && save({ notes: e.target.value.trim() || null })} />
+        <textarea
+          rows={1}
+          className={`${small} h-auto min-h-8 resize-none overflow-hidden py-1 leading-5`}
+          defaultValue={project.notes ?? ""}
+          ref={(el) => {
+            if (el) {
+              el.style.height = "auto";
+              el.style.height = `${el.scrollHeight + 4}px`;
+            }
+          }}
+          onInput={(e) => {
+            const el = e.currentTarget;
+            el.style.height = "auto";
+            el.style.height = `${el.scrollHeight + 4}px`;
+          }}
+          onBlur={(e) => e.target.value !== (project.notes ?? "") && save({ notes: e.target.value.trim() || null })}
+        />
       </label>
       {error && <div className="col-span-3 text-xs font-bold text-red-600">{error}</div>}
     </div>

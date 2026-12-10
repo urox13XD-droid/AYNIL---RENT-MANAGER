@@ -1,13 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "@/lib/supabase";
 import { JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import type { Job, JobStatus } from "@/lib/types";
 
 const DAY = 86_400_000;
+const COL = 76; // largeur d'un jour (px)
 const startOfDay = (t: number) => {
   const d = new Date(t);
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
@@ -32,12 +33,14 @@ export function ItemTimeline({
   serialized: boolean;
   refreshKey?: string;
 }) {
-  const [shift, setShift] = useState(0);
   const [total, setTotal] = useState(0);
   const [uses, setUses] = useState<Use[]>([]);
+  const scroller = useRef<HTMLDivElement>(null);
 
-  const from = startOfDay(new Date(job.starts_at).getTime()) - 3 * DAY + shift * DAY;
-  const to = Math.max(startOfDay(new Date(job.ends_at).getTime()) + 4 * DAY + shift * DAY, from + 7 * DAY);
+  // un mois avant et après le job, défilable ; affichage calé sur 3 jours avant le job
+  const BEFORE = 30;
+  const from = startOfDay(new Date(job.starts_at).getTime()) - BEFORE * DAY;
+  const to = startOfDay(new Date(job.ends_at).getTime()) + 31 * DAY;
   const days = useMemo(() => Array.from({ length: Math.round((to - from) / DAY) }, (_, i) => from + i * DAY), [from, to]);
 
   const load = useCallback(async () => {
@@ -73,6 +76,13 @@ export function ItemTimeline({
 
   useRealtime(["job_lines", "jobs", "devices", "stock_levels"], load, `tl-${itemId}`);
 
+  const recenter = useCallback(() => {
+    if (scroller.current) scroller.current.scrollLeft = (BEFORE - 3) * COL;
+  }, []);
+  useEffect(() => {
+    recenter();
+  }, [recenter, itemId, job.id]);
+
   if (!itemId) return <div className="py-6 text-center text-sm text-black/40">Sélectionner un article</div>;
 
   const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / (to - from)) * 100));
@@ -85,22 +95,20 @@ export function ItemTimeline({
   return (
     <div className="text-xs">
       <div className="mb-2 flex items-center gap-2">
-        <button className="rounded border-2 border-black px-2 font-black" onClick={() => setShift(shift - 1)} title="Jour précédent">
+        <button className="rounded border-2 border-black px-2 font-black" onClick={() => scroller.current?.scrollBy({ left: -COL, behavior: "smooth" })}>
           ◀
         </button>
-        <button className="rounded border-2 border-black px-2 font-black" onClick={() => setShift(shift + 1)} title="Jour suivant">
+        <button className="rounded border-2 border-black px-2 font-black" onClick={() => scroller.current?.scrollBy({ left: COL, behavior: "smooth" })}>
           ▶
         </button>
-        {shift !== 0 && (
-          <button className="text-[11px] underline" onClick={() => setShift(0)}>
-            Recentrer
-          </button>
-        )}
+        <button className="text-[11px] font-bold uppercase underline" onClick={recenter}>
+          Job
+        </button>
         <span className="font-display text-sm uppercase">{itemName}</span>
         <span className="text-black/50">· {total} au total</span>
       </div>
-      <div className="overflow-x-auto rounded-lg border-2 border-black">
-        <div className="min-w-[700px]">
+      <div ref={scroller} className="overflow-x-auto rounded-lg border-2 border-black pb-1">
+        <div style={{ width: days.length * COL }}>
           {/* jours */}
           <div className="grid border-b-2 border-black bg-black/[0.04]" style={cols}>
             {days.map((d) => {
@@ -120,7 +128,7 @@ export function ItemTimeline({
                 <div
                   key={d}
                   className="border-r border-black/10 py-0.5 text-center text-sm font-bold"
-                  style={{ backgroundColor: n < 0 ? "#ffd5d2" : n === 0 ? "#fedec8" : "transparent" }}
+                  style={{ backgroundColor: n < 0 ? "#f59b8f" : n === 0 ? "#fedec8" : "transparent" }}
                 >
                   {n}
                 </div>
