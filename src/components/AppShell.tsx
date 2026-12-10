@@ -63,15 +63,6 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
 
   return (
     <div className="flex min-h-screen">
-      {/* navigation précédent / suivant, en haut à gauche du contenu */}
-      <div className="no-print fixed left-[284px] top-4 z-40 flex items-center gap-2">
-        <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
-          ←
-        </button>
-        <button onClick={() => window.history.forward()} title="Page suivante" className={navBtn}>
-          →
-        </button>
-      </div>
       {/* plein écran, petit, en bas à droite */}
       <button
         onClick={toggleFull}
@@ -84,7 +75,15 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
         </Link>
-        <nav className="mt-6 flex flex-col gap-1.5">
+        <div className="mt-4 flex justify-center gap-2">
+          <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
+            ←
+          </button>
+          <button onClick={() => window.history.forward()} title="Page suivante" className={navBtn}>
+            →
+          </button>
+        </div>
+        <nav className="mt-4 flex flex-col gap-1.5">
           {NAV.map((n) => (
             <Link
               key={n.href}
@@ -119,7 +118,7 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
           </button>
         </div>
       </aside>
-      <main className="min-w-0 flex-1 px-6 pb-6 pt-16">{children}</main>
+      <main className="min-w-0 flex-1 px-6 py-6">{children}</main>
     </div>
   );
 }
