@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Modal, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
 import { fmtDateTime, fromLocalInput, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
-import type { Job, Project } from "@/lib/types";
+import type { Client, Job, Project } from "@/lib/types";
 
 export default function ProjectPage() {
   const { id } = useParams<{ id: string }>();
@@ -26,7 +26,7 @@ export default function ProjectPage() {
     setJobs((j.data ?? []) as typeof jobs);
   }, [id]);
 
-  useRealtime(["jobs"], load, id);
+  useRealtime(["jobs", "projects"], load, id);
 
   async function toggleArchive() {
     if (!project) return;
@@ -58,7 +58,9 @@ export default function ProjectPage() {
         {project.name}
       </PageTitle>
 
-      <Card title="Jobs">
+      <ProjectForm project={project} onSaved={load} />
+
+      <Card title="Jobs" className="mt-5">
         {jobs.length === 0 ? (
           <Empty>Aucun job</Empty>
         ) : (
@@ -135,5 +137,87 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
         </Button>
       </div>
     </Modal>
+  );
+}
+
+/** fiche du projet : nom, client, notes */
+function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => void }) {
+  const [clients, setClients] = useState<Client[]>([]);
+  const [name, setName] = useState(project.name);
+  const [clientId, setClientId] = useState(project.client_id ?? "");
+  const [newClient, setNewClient] = useState("");
+  const [notes, setNotes] = useState(project.notes ?? "");
+  const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    db()
+      .from("clients")
+      .select("*")
+      .order("name")
+      .then(({ data }) => setClients((data ?? []) as Client[]));
+  }, []);
+
+  const dirty = name !== project.name || clientId !== (project.client_id ?? "") || notes !== (project.notes ?? "") || newClient.trim() !== "";
+
+  async function save() {
+    setError(null);
+    let cid: string | null = clientId || null;
+    if (clientId === "__new") {
+      if (!newClient.trim()) return setError("Nom du client manquant.");
+      const { data, error } = await db().from("clients").insert({ name: newClient.trim() }).select("id").single();
+      if (error) return setError(humanError(error));
+      cid = data.id;
+      setClients((c) => [...c, { id: data.id, name: newClient.trim() } as Client]);
+      setClientId(data.id);
+      setNewClient("");
+    }
+    const { error } = await db()
+      .from("projects")
+      .update({ name: name.trim() || project.name, client_id: cid, notes: notes.trim() || null })
+      .eq("id", project.id);
+    if (error) return setError(humanError(error));
+    setSaved(true);
+    setTimeout(() => setSaved(false), 1500);
+    onSaved();
+  }
+
+  return (
+    <Card
+      title="Projet"
+      actions={
+        <Button variant="solid" size="sm" onClick={save} disabled={!dirty && !saved}>
+          {saved ? "Enregistré ✓" : "Enregistrer"}
+        </Button>
+      }
+    >
+      <div className="grid gap-3 md:grid-cols-2">
+        <Field label="Nom du projet">
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Client">
+          <select className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)}>
+            <option value="">—</option>
+            {clients.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
+            <option value="__new">+ Nouveau client</option>
+          </select>
+        </Field>
+        {clientId === "__new" && (
+          <Field label="Nouveau client" className="md:col-start-2">
+            <input className={inputCls} value={newClient} onChange={(e) => setNewClient(e.target.value)} autoFocus />
+          </Field>
+        )}
+        <Field label="Notes" className="md:col-span-2">
+          <textarea className={inputCls} rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} />
+        </Field>
+      </div>
+      <div className="mt-3">
+        <ErrorBox error={error} />
+      </div>
+    </Card>
   );
 }
