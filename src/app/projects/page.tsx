@@ -8,7 +8,17 @@ import { fmtDate } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import type { Client, Project } from "@/lib/types";
 
-type Row = Project & { jobs: { count: number }[] };
+type Row = Project & { jobs: { starts_at: string; ends_at: string }[] };
+
+const RANGE_KEY = "aynil-rent-projects-range";
+
+// du premier départ au dernier retour des jobs du projet
+function period(p: Row) {
+  if (!p.jobs?.length) return "";
+  const from = p.jobs.map((j) => j.starts_at).sort()[0];
+  const to = p.jobs.map((j) => j.ends_at).sort().reverse()[0];
+  return `${fmtDate(from)} → ${fmtDate(to)}`;
+}
 
 export default function ProjectsPage() {
   const router = useRouter();
@@ -16,22 +26,52 @@ export default function ProjectsPage() {
   const [q, setQ] = useState("");
   const [showArchived, setShowArchived] = useState(false);
   const [open, setOpen] = useState(false);
+  // période : projets dont au moins un job tombe entre ces deux dates
+  const [range, setRange] = useState<{ from: string; to: string }>(() => {
+    if (typeof window === "undefined") return { from: "", to: "" };
+    try {
+      return { from: "", to: "", ...JSON.parse(sessionStorage.getItem(RANGE_KEY) ?? "{}") };
+    } catch {
+      return { from: "", to: "" };
+    }
+  });
+  useEffect(() => sessionStorage.setItem(RANGE_KEY, JSON.stringify(range)), [range]);
 
   const load = useCallback(async () => {
-    let query = db().from("projects").select("*, clients(name), jobs(count)").order("created_at", { ascending: false }).limit(200);
+    let query = db().from("projects").select("*, clients(name), jobs(starts_at, ends_at)").order("created_at", { ascending: false });
     if (!showArchived) query = query.eq("archived", false);
     if (q) query = query.or(`name.ilike.%${q}%,number.ilike.%${q}%`);
+    if (range.from || range.to) {
+      let jq = db().from("jobs").select("project_id").neq("status", "cancelled");
+      if (range.to) jq = jq.lt("starts_at", new Date(`${range.to}T23:59:59`).toISOString());
+      if (range.from) jq = jq.gt("ends_at", new Date(`${range.from}T00:00:00`).toISOString());
+      const { data: js } = await jq.limit(5000);
+      const ids = Array.from(new Set((js ?? []).map((j) => j.project_id as string)));
+      if (!ids.length) return setRows([]);
+      query = query.in("id", ids);
+    } else query = query.limit(200);
     const { data } = await query;
     setRows((data ?? []) as Row[]);
-  }, [q, showArchived]);
+  }, [q, showArchived, range]);
 
-  useRealtime(["projects"], load);
+  useRealtime(["projects", "jobs"], load);
 
   return (
     <div>
       <PageTitle actions={<Button variant="solid" onClick={() => setOpen(true)}>+ Nouveau projet</Button>}>Projets</PageTitle>
-      <div className="mb-4 flex items-center gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <input className={`${inputCls} max-w-sm`} placeholder="Rechercher (nom, numéro)…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide">
+          Du
+          <input type="date" className={`${inputCls} w-auto`} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
+          au
+          <input type="date" className={`${inputCls} w-auto`} value={range.to} onChange={(e) => setRange({ ...range, to: e.target.value })} />
+          {(range.from || range.to) && (
+            <button className="text-lg leading-none hover:opacity-50" onClick={() => setRange({ from: "", to: "" })}>
+              ×
+            </button>
+          )}
+        </div>
         <label className="flex items-center gap-1.5 text-xs font-semibold">
           <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} /> Archivés
         </label>
@@ -46,7 +86,7 @@ export default function ProjectsPage() {
               <th>Projet</th>
               <th>Client</th>
               <th>Jobs</th>
-              <th>Créé le</th>
+              <th>Période</th>
             </tr>
           </thead>
           <tbody>
@@ -55,8 +95,8 @@ export default function ProjectsPage() {
                 <td className="font-bold">{p.number}</td>
                 <td className="font-semibold">{p.name}</td>
                 <td>{p.clients?.name}</td>
-                <td>{p.jobs?.[0]?.count ?? 0}</td>
-                <td>{fmtDate(p.created_at)}</td>
+                <td>{p.jobs?.length ?? 0}</td>
+                <td className="whitespace-nowrap">{period(p)}</td>
               </tr>
             ))}
           </tbody>
