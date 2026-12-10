@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { Logo } from "./Logo";
+import { IconExpand, IconShrink } from "./icons";
 import { InventoryBrowser } from "./job/InventoryBrowser";
 import { useAuth } from "./AuthProvider";
 import { useSites } from "@/lib/useSites";
@@ -58,10 +59,10 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
       {/* plein écran, petit, en bas à droite */}
       <button
         onClick={toggleFull}
-        title={full ? "Quitter le plein écran (Échap)" : "Plein écran"}
+        title={full ? "Quitter le plein écran" : "Plein écran"}
         className="no-print fixed bottom-5 right-5 z-40 flex h-11 w-11 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-xl font-bold shadow-comic-sm hover:bg-black hover:text-white"
       >
-        {full ? "⤡" : "⤢"}
+        {full ? <IconShrink /> : <IconExpand />}
       </button>
       <aside className="no-print sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r-[3px] border-black bg-white px-3 py-4">
         <Link href="/" className="self-center">

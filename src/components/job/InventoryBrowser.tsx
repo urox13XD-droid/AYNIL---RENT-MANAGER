@@ -38,7 +38,6 @@ export function InventoryBrowser() {
           type="number"
           min={1}
           value={qty}
-          title="Quantité à ajouter"
           onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
         />
         <input

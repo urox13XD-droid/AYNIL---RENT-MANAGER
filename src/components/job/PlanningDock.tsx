@@ -46,7 +46,6 @@ export function PlanningDock({ children }: { children: React.ReactNode }) {
             if (!open) setOpen(true);
             document.body.style.userSelect = "none";
           }}
-          title="Tirer pour redimensionner"
         >
           <span className="mx-auto h-1 w-12 rounded-full bg-black/25" />
           <span className="absolute left-4 font-display text-sm uppercase tracking-wide">Planning de l&apos;article</span>

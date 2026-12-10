@@ -12,6 +12,7 @@ import { SerialPanel, type PanelItem } from "./SerialPanel";
 import { OptionsModal, type OptionRow } from "./OptionsModal";
 import { ItemTimeline } from "./ItemTimeline";
 import { PlanningDock } from "./PlanningDock";
+import { IconCopy, IconGroup, IconLine, IconPaste, IconTrash, IconUndo } from "@/components/icons";
 
 // bleus de l'écran (jamais imprimés)
 const ROW_ITEM = "bg-[#c9dcf5]";
@@ -257,18 +258,18 @@ export function LinesTab({
   const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
   const cell = "w-full rounded border border-transparent bg-transparent px-1 hover:border-black/30 focus:border-black focus:bg-white";
 
-  const tools: { label: string; title: string; on: () => void; disabled?: boolean }[] = [
-    { label: "⧉", title: "Copier (Ctrl+C)", on: doCopy, disabled: !selected.length },
-    { label: "📋", title: "Coller (Ctrl+V)", on: () => void doPaste() },
-    { label: "+", title: "Ajouter une ligne libre (hors inventaire)", on: () => void doAddCustom() },
-    { label: "G+", title: "Ajouter un groupe", on: () => void doAddGroup() },
-    { label: "🗑", title: "Supprimer (Suppr)", on: () => void doDelete(), disabled: !selected.length && !selectedGroup },
-    { label: "↶", title: "Annuler (Ctrl+Z)", on: () => void actions.undo(), disabled: !actions.canUndo },
+  const tools: { icon: React.ReactNode; label: string; title: string; on: () => void; disabled?: boolean }[] = [
+    { icon: <IconCopy />, label: "Copier", title: "Copier", on: doCopy, disabled: !selected.length },
+    { icon: <IconPaste />, label: "Coller", title: "Coller", on: () => void doPaste() },
+    { icon: <IconLine />, label: "Ligne", title: "Ligne libre", on: () => void doAddCustom() },
+    { icon: <IconGroup />, label: "Groupe", title: "Nouveau groupe", on: () => void doAddGroup() },
+    { icon: <IconTrash />, label: "Suppr.", title: "Supprimer", on: () => void doDelete(), disabled: !selected.length && !selectedGroup },
+    { icon: <IconUndo />, label: "Annuler", title: "Annuler", on: () => void actions.undo(), disabled: !actions.canUndo },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid gap-4 lg:grid-cols-[46px_1fr_300px]">
+      <div className="grid gap-4 lg:grid-cols-[56px_1fr_300px]">
         {/* barre d'outils */}
         <div className="flex flex-row gap-2 self-start lg:sticky lg:top-16 lg:flex-col">
           {tools.map((t) => (
@@ -277,9 +278,10 @@ export function LinesTab({
               title={t.title}
               onClick={t.on}
               disabled={t.disabled}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-base font-black shadow-comic-sm transition hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-black"
+              className="flex w-14 flex-col items-center gap-0.5 rounded-lg border-[2.5px] border-black bg-white py-1.5 shadow-comic-sm transition hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-black"
             >
-              {t.label}
+              {t.icon}
+              <span className="text-[9px] font-bold uppercase tracking-wide">{t.label}</span>
             </button>
           ))}
         </div>
@@ -335,7 +337,7 @@ export function LinesTab({
                                 }}
                               />
                             ) : (
-                              <span title="Double-clic pour renommer">
+                              <span>
                                 {grp.name} <span className="font-sans text-[10px] font-bold opacity-60">{n}</span>
                               </span>
                             )}
@@ -475,9 +477,6 @@ export function LinesTab({
               </table>
             </div>
           )}
-          <div className="mt-2 text-[10px] text-black/40">
-            {activeGroup && groups.find((x) => x.id === activeGroup) ? `Ajouts dans : ${groups.find((x) => x.id === activeGroup)!.name}` : "Ajouts hors groupe"}
-          </div>
         </Card>
 
         {/* n° de série */}
