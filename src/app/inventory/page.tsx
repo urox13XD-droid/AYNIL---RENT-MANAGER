@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Button, Empty, ErrorBox, Field, inputCls, Modal, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
 import { useAuth } from "@/components/AuthProvider";
@@ -10,16 +10,47 @@ import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
 import type { Category, InventoryRow } from "@/lib/types";
 
+// état de la page gardé pendant la session : on retrouve l'inventaire tel qu'on l'a laissé
+const VIEW_KEY = "aynil-rent-inventory-view";
+type View = { q: string; cat: string; expanded: string[]; scroll: number };
+const readView = (): View => {
+  if (typeof window === "undefined") return { q: "", cat: "", expanded: [], scroll: 0 };
+  try {
+    return { q: "", cat: "", expanded: [], scroll: 0, ...JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? "{}") };
+  } catch {
+    return { q: "", cat: "", expanded: [], scroll: 0 };
+  }
+};
+let cache: { rows: InventoryRow[]; cats: Category[] } | null = null;
+
 export default function InventoryPage() {
   const router = useRouter();
   const { siteId } = useSites();
-  const [rows, setRows] = useState<InventoryRow[]>([]);
-  const [cats, setCats] = useState<Category[]>([]);
-  const [q, setQ] = useState("");
-  const [cat, setCat] = useState("");
+  const [view0] = useState(readView);
+  const [rows, setRows] = useState<InventoryRow[]>(cache?.rows ?? []);
+  const [cats, setCats] = useState<Category[]>(cache?.cats ?? []);
+  const [q, setQ] = useState(view0.q);
+  const [cat, setCat] = useState(view0.cat);
   const [open, setOpen] = useState(false);
   // sections pliées à l'arrivée ; ouvertes = celles cliquées (ou toutes pendant une recherche)
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(view0.expanded));
+  const restored = useRef(false);
+
+  // sauvegarde : recherche, filtre, sections ouvertes, position
+  useEffect(() => {
+    const save = () =>
+      sessionStorage.setItem(VIEW_KEY, JSON.stringify({ q, cat, expanded: Array.from(expanded), scroll: restored.current ? window.scrollY : view0.scroll }));
+    save();
+    window.addEventListener("scroll", save, { passive: true });
+    return () => window.removeEventListener("scroll", save);
+  }, [q, cat, expanded, view0.scroll]);
+
+  // retour sur la page : on revient à la même position une fois la liste affichée
+  useEffect(() => {
+    if (restored.current || !rows.length) return;
+    restored.current = true;
+    requestAnimationFrame(() => window.scrollTo(0, view0.scroll));
+  }, [rows.length, view0.scroll]);
   const [error, setError] = useState<string | null>(null);
   const isAdmin = useAuth().profile?.role === "admin";
 
@@ -48,6 +79,7 @@ export default function InventoryPage() {
     }
     const c = await db().from("categories").select("*");
     setRows(all);
+    cache = { rows: all, cats: (c.data ?? []) as Category[] };
     setCats((c.data ?? []) as Category[]);
   }, [siteId]);
 
