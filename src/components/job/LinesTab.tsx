@@ -12,6 +12,7 @@ import type { Job, JobLine, Reservation } from "@/lib/types";
 import { SerialPanel, type PanelItem } from "./SerialPanel";
 import { OptionsModal, type OptionRow } from "./OptionsModal";
 import { ItemTimeline } from "./ItemTimeline";
+import { PlanningDock } from "./PlanningDock";
 
 // bleus de l'écran (jamais imprimés)
 const ROW_ITEM = "bg-[#c9dcf5]";
@@ -107,7 +108,9 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
     selectOnly(null);
   }
   async function doAddCustom() {
-    const id = await actions.addCustom(g());
+    // sous la ligne sélectionnée ; si c'est un associé, sous son article (après tous ses associés)
+    const after = current ? (current.parent_line_id ? (lines.find((l) => l.id === current.parent_line_id) ?? null) : current) : null;
+    const id = await actions.addCustom(g(), after);
     if (id) selectOnly(id);
   }
 
@@ -201,15 +204,15 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
             <Empty>Liste vide</Empty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="grid-table select-none">
+              <table className="grid-table compact w-full select-none">
                 <thead>
                   <tr>
-                    <th className="w-28">Groupe</th>
-                    <th className="w-14">Qté</th>
-                    <th className="w-14">Chargé</th>
-                    <th>Article</th>
-                    <th className="w-28">N° de série</th>
-                    <th className="w-40">Commentaire</th>
+                    <th className="w-24">Groupe</th>
+                    <th className="w-12">Qté</th>
+                    <th className="w-12">Chargé</th>
+                    <th className="min-w-[320px]">Article</th>
+                    <th className="w-24">N° de série</th>
+                    <th className="w-36">Commentaire</th>
                     <th className="w-16 text-right">Remise %</th>
                     <th className="w-20 text-right">Prix / j</th>
                   </tr>
@@ -226,7 +229,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
                           if ((e.target as HTMLElement).closest("input")) return;
                           clickRow(e, l.id);
                         }}
-                        className={`cursor-default ${acc ? `${ROW_ACC} text-[12px]` : `${ROW_ITEM} text-[13px] font-semibold`} ${sel ? ROW_SEL : ""}`}
+                        className={`cursor-default ${acc ? `${ROW_ACC} text-[11.5px]` : `${ROW_ITEM} text-[12.5px] font-semibold`} ${sel ? ROW_SEL : ""}`}
                       >
                         <td className="text-[11px] font-normal">
                           {acc ? (
@@ -257,12 +260,12 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
                         </td>
                         <td>
                           {l.items?.serialized ? (
-                            <Badge color={loaded.length >= l.quantity ? "#baf3db" : loaded.length > 0 ? "#f8e6a0" : "#ffffff"}>
+                            <Badge className="!py-0 !text-[9px]" color={loaded.length >= l.quantity ? "#baf3db" : loaded.length > 0 ? "#f8e6a0" : "#ffffff"}>
                               {loaded.length}/{l.quantity}
                             </Badge>
                           ) : null}
                         </td>
-                        <td className={acc ? "pl-5" : ""}>
+                        <td className={`max-w-0 truncate whitespace-nowrap ${acc ? "pl-5" : ""}`} title={lineName(l)}>
                           {l.item_id ? (
                             lineName(l)
                           ) : (
@@ -275,7 +278,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
                             />
                           )}
                         </td>
-                        <td className="text-[11px] font-normal">{loaded.map((r) => r.devices?.serial_number).join(", ")}</td>
+                        <td className="max-w-0 truncate whitespace-nowrap text-[11px] font-normal">{loaded.map((r) => r.devices?.serial_number).join(", ")}</td>
                         <td>
                           <input
                             className={`${cell} text-[11px] font-normal`}
@@ -353,10 +356,10 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
         </Card>
       </div>
 
-      {/* planning de l'article sélectionné */}
-      <Card title="Planning de l'article">
+      {/* planning de l'article sélectionné : ancré en bas de l'écran, redimensionnable */}
+      <PlanningDock>
         <ItemTimeline job={job} itemId={panelItem?.id ?? null} itemName={panelItem?.name ?? ""} serialized={!!panelItem?.serialized} />
-      </Card>
+      </PlanningDock>
 
       {proposal && (
         <OptionsModal

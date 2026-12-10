@@ -99,11 +99,19 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
         for (const r of rows) await rawAdd(r.item_id, r.quantity, group, withAcc, true);
       }),
 
-    addCustom: (group: string | null) =>
+    // ligne libre, placée sous la ligne "after" (et ses associés) si elle est donnée
+    addCustom: (group: string | null, after: JobLine | null) =>
       step(async () => {
         const { data, error } = await db()
           .from("job_lines")
-          .insert({ job_id: jobId, custom_name: "Nouvelle ligne", quantity: 1, group_label: group, sort_order: 9999 })
+          .insert({
+            job_id: jobId,
+            custom_name: "Nouvelle ligne",
+            quantity: 1,
+            group_label: after ? after.group_label : group,
+            anchor_line_id: after?.id ?? null,
+            sort_order: 9999,
+          })
           .select("id")
           .single();
         check({ error });

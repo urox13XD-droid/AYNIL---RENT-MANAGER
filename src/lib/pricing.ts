@@ -60,8 +60,10 @@ export function groupStarts(ordered: JobLine[]): Set<string> {
  */
 export function orderLines<T extends JobLine>(lines: T[], rank?: Map<string | null, number>): T[] {
   const r = (l: T) => rank?.get(l.items?.category_id ?? null) ?? 999;
+  const ids = new Set(lines.map((l) => l.id));
+  const anchored = (l: T) => !!l.anchor_line_id && ids.has(l.anchor_line_id);
   const parents = lines
-    .filter((l) => !l.parent_line_id)
+    .filter((l) => !l.parent_line_id && !anchored(l))
     .sort(
       (a, b) =>
         (a.group_label ?? "").localeCompare(b.group_label ?? "") ||
@@ -69,10 +71,20 @@ export function orderLines<T extends JobLine>(lines: T[], rank?: Map<string | nu
         lineName(a).localeCompare(lineName(b)),
     );
   const out: T[] = [];
-  for (const p of parents) {
+  const seen = new Set<string>();
+  const push = (p: T) => {
+    if (seen.has(p.id)) return;
+    seen.add(p.id);
     out.push(p);
     out.push(...lines.filter((l) => l.parent_line_id === p.id).sort((a, b) => a.sort_order - b.sort_order));
-  }
-  out.push(...lines.filter((l) => l.parent_line_id && !parents.some((p) => p.id === l.parent_line_id)));
+    lines.filter((l) => l.parent_line_id === p.id).forEach((c) => seen.add(c.id));
+    // lignes libres rattachées : juste après l'article et ses associés, dans l'ordre de création
+    lines
+      .filter((l) => l.anchor_line_id === p.id && !l.parent_line_id)
+      .sort((a, b) => ((a as JobLine & { created_at?: string }).created_at ?? "").localeCompare((b as JobLine & { created_at?: string }).created_at ?? ""))
+      .forEach(push);
+  };
+  parents.forEach(push);
+  out.push(...lines.filter((l) => !seen.has(l.id)));
   return out;
 }

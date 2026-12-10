@@ -13,3 +13,6 @@ begin
   insert into job_lines select * from jsonb_populate_recordset(null::job_lines, p_lines) where job_id = p_job;
   insert into reservations select * from jsonb_populate_recordset(null::reservations, p_res) where job_id = p_job;
 end $$;
+
+-- ligne libre placée juste sous une autre ligne (et ses associés)
+alter table job_lines add column if not exists anchor_line_id uuid references job_lines(id) on delete set null;
