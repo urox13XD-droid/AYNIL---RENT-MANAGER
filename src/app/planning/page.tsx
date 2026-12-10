@@ -7,6 +7,7 @@ import { db } from "@/lib/supabase";
 import { DEVICE_STATUS, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
+import { JobsGantt } from "@/components/planning/JobsGantt";
 import type { DeviceStatus, JobStatus } from "@/lib/types";
 
 type Res = {
@@ -26,6 +27,7 @@ export default function PlanningPage() {
   const { siteId } = useSites();
   const [from, setFrom] = useState(() => startOfDay(new Date(Date.now() - 2 * DAY)));
   const [span, setSpan] = useState(14);
+  const [view, setView] = useState<"jobs" | "items">("jobs");
   const [q, setQ] = useState("");
   const [term, setTerm] = useState(""); // recherche différée pour ne pas recharger à chaque frappe
   const [res, setRes] = useState<Res[]>([]);
@@ -104,6 +106,13 @@ export default function PlanningPage() {
     <div>
       <PageTitle>Planning</PageTitle>
       <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mr-2 flex overflow-hidden rounded-lg border-2 border-black text-xs font-bold uppercase">
+          {(["jobs", "items"] as const).map((v) => (
+            <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 ${view === v ? "bg-black text-white" : "bg-white hover:bg-black/5"}`}>
+              {v === "jobs" ? "Jobs" : "Items"}
+            </button>
+          ))}
+        </div>
         <button className="rounded-lg border-2 border-black px-2 py-1 font-bold" onClick={() => setFrom(new Date(from.getTime() - 7 * DAY))}>
           ◀
         </button>
@@ -123,7 +132,9 @@ export default function PlanningPage() {
         <input className={`${inputCls} max-w-xs`} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
-      {byItem.length === 0 ? (
+      {view === "jobs" ? (
+        <JobsGantt from={from} span={span} q={q} />
+      ) : byItem.length === 0 ? (
         <Empty>Aucune réservation sur cette période</Empty>
       ) : (
         <div className="overflow-x-auto rounded-xl border-[2.5px] border-black shadow-comic">
