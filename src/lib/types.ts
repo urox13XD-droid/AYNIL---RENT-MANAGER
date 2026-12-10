@@ -56,6 +56,7 @@ export type Job = {
   tests_end?: string | null;
   shoot_start?: string | null;
   shoot_end?: string | null;
+  shoot_days?: number | null; // jours de tournage facturés (null = d'après les dates)
   return_at?: string | null;
   notes: string | null;
   projects?: { name: string; number: string; clients?: { name: string } | null } | null;

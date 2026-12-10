@@ -7,11 +7,11 @@ import { LinesTab } from "@/components/job/LinesTab";
 import { QuoteTab } from "@/components/job/QuoteTab";
 import { Badge, Button, Card, ErrorBox, Field, inputCls } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { daysBetween, JOB_STATUS } from "@/lib/format";
+import { JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useJobActions } from "@/lib/useJobActions";
 import { BenchPicker } from "@/components/BenchPicker";
-import { EMPTY_PERIODS, JobPeriodsFields, periodsFromJob, periodsToRow, type Periods } from "@/components/job/JobPeriods";
+import { autoShootDays, EMPTY_PERIODS, JobPeriodsFields, shootDays, periodsFromJob, periodsToRow, type Periods } from "@/components/job/JobPeriods";
 import type { Job, JobGroup, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
 
 type Tab = "liste" | "devis" | "documents";
@@ -60,10 +60,19 @@ export default function JobPage() {
 
   if (!job) return <div className="text-sm text-black/50">Loading…</div>;
 
-  async function saveDates() {
+  async function saveDates(): Promise<boolean> {
     const { row, error: perr } = periodsToRow(dates);
-    if (perr) return setError(perr);
-    await run(db().from("jobs").update(row).eq("id", id));
+    if (perr) {
+      setError(perr);
+      return false;
+    }
+    if (await run(db().from("jobs").update(row).eq("id", id))) {
+      // le devis suit le nombre de jours de tournage
+      const days = row.shoot_days ?? autoShootDays(dates.shootStart, dates.shootEnd);
+      await run(db().from("quotes").update({ billable_days: days }).eq("job_id", id));
+      return true;
+    }
+    return false;
   }
 
   async function setStatus(status: JobStatus) {
@@ -108,22 +117,6 @@ export default function JobPage() {
           <div className="mt-1 px-1 text-sm text-black/60">{job.projects?.clients?.name}</div>
         </div>
         <div className="flex flex-wrap items-start gap-2">
-          <JobPeriodsFields value={dates} onChange={setDates}>
-            <BenchPicker
-              testsStart={job.tests_start ?? null}
-              testsEnd={job.tests_end ?? null}
-              jobId={job.id}
-              value={benches}
-              onToggle={(b, on) =>
-                void run(on ? db().from("job_benches").insert({ job_id: job.id, bench_id: b }) : db().from("job_benches").delete().eq("job_id", job.id).eq("bench_id", b))
-              }
-            />
-            {datesDirty && (
-              <Button variant="solid" onClick={saveDates} className="!py-0.5 !text-xs">
-                Apply
-              </Button>
-            )}
-          </JobPeriodsFields>
           <Field label="Status">
             <select
               className={inputCls}
@@ -138,6 +131,24 @@ export default function JobPage() {
               ))}
             </select>
           </Field>
+          <JobPeriodsFields value={dates} onChange={setDates}>
+            <BenchPicker
+              testsStart={periodsToRow(dates).row.tests_start ?? null}
+              testsEnd={periodsToRow(dates).row.tests_end ?? null}
+              jobId={job.id}
+              value={benches}
+              onToggle={async (b, on) => {
+                // dates modifiées pas encore appliquées : on les enregistre d'abord
+                if (datesDirty && !(await saveDates())) return;
+                await run(on ? db().from("job_benches").insert({ job_id: job.id, bench_id: b }) : db().from("job_benches").delete().eq("job_id", job.id).eq("bench_id", b));
+              }}
+            />
+            {datesDirty && (
+              <Button variant="solid" onClick={() => void saveDates()} className="!py-0.5 !text-xs">
+                Apply
+              </Button>
+            )}
+          </JobPeriodsFields>
         </div>
       </div>
 
@@ -178,7 +189,7 @@ export default function JobPage() {
                   vat_pct: from.vat_pct,
                   notes: from.notes,
                 }
-              : { billable_days: daysBetween(job.starts_at, job.ends_at) };
+              : { billable_days: shootDays(job) };
             run(db().from("quotes").insert({ ...base, job_id: id, label }));
           }}
           onUpdate={(qid, patch) => run(db().from("quotes").update(patch).eq("id", qid))}
