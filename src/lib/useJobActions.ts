@@ -40,7 +40,7 @@ export function readClipboard(): ClipRow[] {
 }
 
 type Res = { error: { message?: string; code?: string } | null };
-type Snapshot = { lines: unknown[]; res: unknown[]; groups: unknown[] };
+type Snapshot = { lines: unknown[]; res: unknown[]; groups: unknown[]; swaps: unknown[] };
 
 /**
  * Toutes les modifications de la liste d'un job.
@@ -51,12 +51,13 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
   const [undoCount, setUndoCount] = useState(0);
 
   async function snapshot() {
-    const [l, r, g] = await Promise.all([
+    const [l, r, g, s] = await Promise.all([
       db().from("job_lines").select("*").eq("job_id", jobId),
       db().from("reservations").select("*").eq("job_id", jobId),
       db().from("job_groups").select("*").eq("job_id", jobId),
+      db().from("line_swaps").select("*").eq("job_id", jobId),
     ]);
-    stack.current.push({ lines: l.data ?? [], res: r.data ?? [], groups: g.data ?? [] });
+    stack.current.push({ lines: l.data ?? [], res: r.data ?? [], groups: g.data ?? [], swaps: s.data ?? [] });
     if (stack.current.length > 20) stack.current.shift();
     setUndoCount(stack.current.length);
   }
@@ -156,6 +157,10 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
         return lid;
       }),
 
+    // retour partiel / échange : passent aussi par la photo (Ctrl+Z)
+    returnLine: (lineId: string, undo: boolean) => step(async () => check(await db().rpc("return_line", { p_line: lineId, p_undo: undo }))),
+    swap: (lineId: string, fromDevice: string | null, toItem: string, toDevice: string | null) =>
+      step(async () => check(await db().rpc("swap_line", { p_line: lineId, p_from_device: fromDevice, p_to_item: toItem, p_to_device: toDevice }))),
     release: (resId: string) => step(async () => check(await db().from("reservations").delete().eq("id", resId))),
 
     paste: (rows: ClipRow[], groupId: string | null) =>
@@ -187,7 +192,7 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
       setUndoCount(stack.current.length);
       if (!snap) return;
       setError(null);
-      const { error } = await db().rpc("restore_job_lines", { p_job: jobId, p_lines: snap.lines, p_res: snap.res, p_groups: snap.groups });
+      const { error } = await db().rpc("restore_job_lines", { p_job: jobId, p_lines: snap.lines, p_res: snap.res, p_groups: snap.groups, p_swaps: snap.swaps });
       if (error) setError(humanError(error));
       await load();
     },

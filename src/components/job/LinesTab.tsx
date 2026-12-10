@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Badge, Card, Empty } from "@/components/ui";
-import { db, humanError } from "@/lib/supabase";
+import { db } from "@/lib/supabase";
 import { lineName, orderLines } from "@/lib/pricing";
 import { usePickedItem, useOnPickAdd } from "@/lib/jobPicker";
 import { useCategoryRank } from "@/lib/useCatalog";
@@ -88,8 +88,7 @@ export function LinesTab({
   async function lineAction(l: JobLine) {
     if (!l.item_id) return;
     if (mode === "return") {
-      const { error } = await db().rpc("return_line", { p_line: l.id, p_undo: !!l.returned_at });
-      if (error) say(humanError(error), 3500);
+      await actions.returnLine(l.id, !!l.returned_at);
     } else if (mode === "swap") {
       if (l.returned_at) return say("Line already returned", 3500);
       setSwapLine(l);
@@ -584,6 +583,7 @@ export function LinesTab({
           job={job}
           line={swapLine}
           reservations={reservations.filter((r) => r.job_line_id === swapLine.id && (r.state === "reserved" || r.state === "out"))}
+          onSwap={(fromDevice, toItem, toDevice) => actions.swap(swapLine.id, fromDevice, toItem, toDevice)}
           onClose={() => setSwapLine(null)}
           onDone={() => {
             setSwapLine(null);

@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRealtime } from "@/lib/useRealtime";
 import { Badge, ErrorBox, inputCls, Modal } from "@/components/ui";
 import { IconSwap } from "@/components/icons";
-import { db, humanError } from "@/lib/supabase";
+import { db } from "@/lib/supabase";
 import { DEVICE_STATUS } from "@/lib/format";
 import { matchWords, useCatalog, type CatalogItem } from "@/lib/useCatalog";
 import type { DeviceAvailability, Job, JobLine, Reservation } from "@/lib/types";
@@ -14,9 +14,11 @@ export function SwapModal({
   job,
   line,
   reservations,
+  onSwap,
   onClose,
   onDone,
 }: {
+  onSwap: (fromDevice: string | null, toItem: string, toDevice: string | null) => Promise<boolean>;
   job: Job;
   line: JobLine;
   reservations: Reservation[]; // réservations actives de la ligne
@@ -55,10 +57,10 @@ export function SwapModal({
   async function swap(toItem: string, toDevice: string | null) {
     setBusy(true);
     setError(null);
-    const { error } = await db().rpc("swap_line", { p_line: line.id, p_from_device: from, p_to_item: toItem, p_to_device: toDevice });
+    const ok = await onSwap(from, toItem, toDevice);
     setBusy(false);
-    if (error) return setError(humanError(error));
-    onDone();
+    if (ok) onDone();
+    else onClose(); // le message d'erreur s'affiche en haut du job
   }
 
   const name = (r: Reservation) => r.devices?.serial_number ?? "—";
