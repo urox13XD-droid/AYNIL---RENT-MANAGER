@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { COMPANY_NAME, db } from "@/lib/supabase";
 import { computeQuote, groupName, groupStarts, lineName, orderLines } from "@/lib/pricing";
 import { useCategoryRank } from "@/lib/useCatalog";
-import { eur, fmtDate, fmtDateTime } from "@/lib/format";
+import { eur, fmtDate } from "@/lib/format";
 import type { Job, JobLine, Quote, Reservation } from "@/lib/types";
 
 type Doc = "devis" | "liste" | "bl" | "bl-simple";
