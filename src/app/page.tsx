@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useState } from "react";
 import { Badge, Card, Empty, PageTitle } from "@/components/ui";
 import { db } from "@/lib/supabase";
-import { fmtDateTime, JOB_STATUS } from "@/lib/format";
+import { fmtDate, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import type { Job } from "@/lib/types";
 
@@ -61,7 +61,7 @@ function JobList({ title, jobs, dateField }: { title: string; jobs: Job[]; dateF
                 <div className="font-semibold">
                   {j.projects?.name} — {j.name}
                 </div>
-                <div className="text-xs text-black/60">{fmtDateTime(j[dateField])}</div>
+                <div className="text-xs text-black/60">{fmtDate(j[dateField])}</div>
               </Link>
             </li>
           ))}

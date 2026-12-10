@@ -5,7 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Modal } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { fmtDateTime, fromLocalInput, JOB_STATUS } from "@/lib/format";
+import { fmtDate, JOB_STATUS } from "@/lib/format";
 import { BenchPicker } from "@/components/BenchPicker";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
@@ -36,43 +36,56 @@ export default function ProjectPage() {
     load();
   }
 
-  if (!project) return <div className="text-sm text-black/50">Chargement…</div>;
+  if (!project) return <div className="text-sm text-black/50">Loading…</div>;
 
   return (
     <div>
       <div className="mb-2 text-xs font-bold uppercase tracking-wide text-black/50">
         <Link href="/projects" className="hover:underline">
-          Projets
+          Projects
         </Link>{" "}
         / {project.number}
       </div>
       <div className="mb-5 flex flex-wrap items-start gap-x-8 gap-y-4">
         <div className="min-w-[200px]">
-          <h1 className="font-display text-3xl uppercase leading-none tracking-wide">{project.name}</h1>
-          <div className="mt-1 text-sm text-black/60">{project.clients?.name ?? "Sans client"}</div>
+          <input
+            key={project.name}
+            className="w-full rounded-lg border-2 border-transparent bg-transparent px-1 font-display text-3xl uppercase leading-none tracking-wide outline-none hover:border-black/20 focus:border-black focus:bg-white"
+            defaultValue={project.name}
+            size={Math.max(project.name.length, 8)}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            onBlur={async (e) => {
+              const v = e.target.value.trim();
+              if (v && v !== project.name) {
+                await db().from("projects").update({ name: v }).eq("id", id);
+                load();
+              } else e.target.value = project.name;
+            }}
+          />
+          <div className="mt-1 px-1 text-sm text-black/60">{project.clients?.name ?? "No client"}</div>
         </div>
         <ProjectForm key={project.id} project={project} onSaved={load} />
         <div className="ml-auto flex gap-2 pt-3">
-          <Button onClick={toggleArchive}>{project.archived ? "Désarchiver" : "Archiver"}</Button>
+          <Button onClick={toggleArchive}>{project.archived ? "Unarchive" : "Archive"}</Button>
           <Button variant="solid" onClick={() => setOpen(true)}>
-            + Nouveau job
+            + New job
           </Button>
         </div>
       </div>
 
       <Card title="Jobs">
         {jobs.length === 0 ? (
-          <Empty>Aucun job</Empty>
+          <Empty>No job</Empty>
         ) : (
           <table className="grid-table">
             <thead>
               <tr>
-                <th>N°</th>
+                <th>No.</th>
                 <th>Job</th>
-                <th>Statut</th>
-                <th>Début</th>
-                <th>Fin</th>
-                <th>Lignes</th>
+                <th>Status</th>
+                <th>Start</th>
+                <th>End</th>
+                <th>Lines</th>
               </tr>
             </thead>
             <tbody>
@@ -83,8 +96,8 @@ export default function ProjectPage() {
                   <td>
                     <Badge color={JOB_STATUS[j.status].color}>{JOB_STATUS[j.status].label}</Badge>
                   </td>
-                  <td>{fmtDateTime(j.starts_at)}</td>
-                  <td>{fmtDateTime(j.ends_at)}</td>
+                  <td>{fmtDate(j.starts_at)}</td>
+                  <td>{fmtDate(j.ends_at)}</td>
                   <td>{j.job_lines?.[0]?.count ?? 0}</td>
                 </tr>
               ))}
@@ -104,11 +117,10 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
   const [periods, setPeriods] = useState<Periods>(EMPTY_PERIODS);
   const [error, setError] = useState<string | null>(null);
   const [benches, setBenches] = useState<string[]>([]);
-  const tIso = (x: string) => (x ? fromLocalInput(x) : null);
 
   async function create() {
     setError(null);
-    if (!siteId) return setError("Aucune agence configurée.");
+    if (!siteId) return setError("No site configured.");
     const { row, error: perr } = periodsToRow(periods);
     if (perr) return setError(perr);
     const { data, error } = await db()
@@ -128,21 +140,22 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Nouveau job">
+    <Modal open={open} onClose={onClose} title="New job">
       <div className="flex flex-col gap-3">
-        <Field label="Nom du job">
+        <Field label="Job name">
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
-        <JobPeriodsFields value={periods} onChange={setPeriods} />
-        <BenchPicker
-          testsStart={tIso(periods.testsStart)}
-          testsEnd={tIso(periods.testsEnd)}
-          value={benches}
-          onToggle={(b, on) => setBenches((v) => (on ? [...v, b] : v.filter((x) => x !== b)))}
-        />
+        <JobPeriodsFields value={periods} onChange={setPeriods}>
+          <BenchPicker
+            testsStart={periodsToRow(periods).row.tests_start ?? null}
+            testsEnd={periodsToRow(periods).row.tests_end ?? null}
+            value={benches}
+            onToggle={(b, on) => setBenches((v) => (on ? [...v, b] : v.filter((x) => x !== b)))}
+          />
+        </JobPeriodsFields>
         <ErrorBox error={error} />
         <Button variant="solid" onClick={create} disabled={!name.trim() || !periods.shootStart || !periods.shootEnd}>
-          Créer
+          Create
         </Button>
       </div>
     </Modal>
@@ -185,11 +198,7 @@ function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => vo
   const label = "mb-0.5 block text-[9px] font-bold uppercase tracking-[0.15em] text-black/50";
 
   return (
-    <div className="grid min-w-[420px] flex-1 grid-cols-[1fr_1fr_2fr] items-start gap-2">
-      <label>
-        <span className={label}>Nom</span>
-        <input className={small} defaultValue={project.name} onBlur={(e) => e.target.value.trim() && e.target.value !== project.name && save({ name: e.target.value.trim() })} />
-      </label>
+    <div className="grid min-w-[360px] flex-1 grid-cols-[1fr_2fr] items-start gap-2">
       <label>
         <span className={label}>Client</span>
         {clientId === "__new" ? (
@@ -219,7 +228,7 @@ function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => vo
                 {c.name}
               </option>
             ))}
-            <option value="__new">+ Nouveau client</option>
+            <option value="__new">+ New client</option>
           </select>
         )}
       </label>
@@ -243,7 +252,7 @@ function ProjectForm({ project, onSaved }: { project: Project; onSaved: () => vo
           onBlur={(e) => e.target.value !== (project.notes ?? "") && save({ notes: e.target.value.trim() || null })}
         />
       </label>
-      {error && <div className="col-span-3 text-xs font-bold text-red-600">{error}</div>}
+      {error && <div className="col-span-2 text-xs font-bold text-red-600">{error}</div>}
     </div>
   );
 }

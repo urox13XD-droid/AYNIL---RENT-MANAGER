@@ -58,7 +58,7 @@ export default function JobPage() {
     return !error;
   };
 
-  if (!job) return <div className="text-sm text-black/50">Chargement…</div>;
+  if (!job) return <div className="text-sm text-black/50">Loading…</div>;
 
   async function saveDates() {
     const { row, error: perr } = periodsToRow(dates);
@@ -82,7 +82,7 @@ export default function JobPage() {
     <div>
       <div className="mb-2 text-xs font-bold uppercase tracking-wide text-black/50">
         <Link href="/projects" className="hover:underline">
-          Projets
+          Projects
         </Link>{" "}
         /{" "}
         <Link href={`/projects/${job.project_id}`} className="hover:underline">
@@ -91,28 +91,29 @@ export default function JobPage() {
         / {job.number}
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl uppercase leading-none tracking-wide">{job.name}</h1>
           <div className="mt-1 text-sm text-black/60">{job.projects?.clients?.name}</div>
         </div>
-        <div className="flex flex-wrap items-end gap-2">
-          <JobPeriodsFields value={dates} onChange={setDates} />
-          {datesDirty && (
-            <Button variant="solid" onClick={saveDates}>
-              Appliquer
-            </Button>
-          )}
-          <BenchPicker
-            testsStart={job.tests_start ?? null}
-            testsEnd={job.tests_end ?? null}
-            jobId={job.id}
-            value={benches}
-            onToggle={(b, on) =>
-              void run(on ? db().from("job_benches").insert({ job_id: job.id, bench_id: b }) : db().from("job_benches").delete().eq("job_id", job.id).eq("bench_id", b))
-            }
-          />
-          <Field label="Statut">
+        <div className="flex flex-wrap items-start gap-2">
+          <JobPeriodsFields value={dates} onChange={setDates}>
+            <BenchPicker
+              testsStart={job.tests_start ?? null}
+              testsEnd={job.tests_end ?? null}
+              jobId={job.id}
+              value={benches}
+              onToggle={(b, on) =>
+                void run(on ? db().from("job_benches").insert({ job_id: job.id, bench_id: b }) : db().from("job_benches").delete().eq("job_id", job.id).eq("bench_id", b))
+              }
+            />
+            {datesDirty && (
+              <Button variant="solid" onClick={saveDates} className="!py-0.5 !text-xs">
+                Apply
+              </Button>
+            )}
+          </JobPeriodsFields>
+          <Field label="Status">
             <select
               className={inputCls}
               style={{ backgroundColor: JOB_STATUS[job.status].color }}

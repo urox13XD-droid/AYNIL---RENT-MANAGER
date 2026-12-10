@@ -90,7 +90,7 @@ export default function PrintPage() {
             {job.projects?.name} — {job.name}
           </div>
           <div>
-            Du {fmtDateTime(job.starts_at)} au {fmtDateTime(job.ends_at)}
+            Du {fmtDate(job.starts_at)} au {fmtDate(job.ends_at)}
           </div>
           {quote && <div>Jours facturés : {quote.billable_days}</div>}
         </div>
