@@ -93,8 +93,19 @@ export default function JobPage() {
 
       <div className="mb-4 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="font-display text-3xl uppercase leading-none tracking-wide">{job.name}</h1>
-          <div className="mt-1 text-sm text-black/60">{job.projects?.clients?.name}</div>
+          <input
+            key={job.name}
+            className="w-full rounded-lg border-2 border-transparent bg-transparent px-1 font-display text-3xl uppercase leading-none tracking-wide outline-none hover:border-black/20 focus:border-black focus:bg-white"
+            defaultValue={job.name}
+            size={Math.max(job.name.length, 8)}
+            onKeyDown={(e) => e.key === "Enter" && (e.target as HTMLInputElement).blur()}
+            onBlur={(e) => {
+              const v = e.target.value.trim();
+              if (v && v !== job.name) void run(db().from("jobs").update({ name: v }).eq("id", id));
+              else e.target.value = job.name;
+            }}
+          />
+          <div className="mt-1 px-1 text-sm text-black/60">{job.projects?.clients?.name}</div>
         </div>
         <div className="flex flex-wrap items-start gap-2">
           <JobPeriodsFields value={dates} onChange={setDates}>
