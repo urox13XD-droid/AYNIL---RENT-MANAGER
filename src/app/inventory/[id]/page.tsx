@@ -265,16 +265,8 @@ export default function ItemPage() {
             <div className="mt-2 text-sm font-bold">Total : {stock.reduce((s, x) => s + x.quantity, 0)}</div>
           </Card>
         )}
-        </div>
-
-        <div className="flex flex-col gap-5 self-start">
-          <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Rechercher…" />
-          <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Rechercher…" />
-          <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Rechercher…" />
-        </div>
-
         {item.serialized && (
-          <Card title="Numéros de série" className="xl:col-span-2" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
+          <Card title="Numéros de série" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
             <NewDeviceForm onAdd={(serial, barcode, location_id) => siteId && run(db().from("devices").insert({ item_id: id, site_id: siteId, serial_number: serial, barcode: barcode || null, location_id }))} locations={locations} />
             {devices.length === 0 ? (
               <Empty>Aucune unité</Empty>
@@ -346,9 +338,8 @@ export default function ItemPage() {
             )}
           </Card>
         )}
-
         {item.serialized && (
-          <Card title="Historique maintenance" className="xl:col-span-2">
+          <Card title="Historique maintenance">
             {logs.length === 0 ? (
               <Empty>Aucune intervention</Empty>
             ) : (
@@ -377,6 +368,15 @@ export default function ItemPage() {
             )}
           </Card>
         )}
+        </div>
+
+        <div className="flex flex-col gap-5 self-start">
+          <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Rechercher…" />
+          <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Rechercher…" />
+          <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Rechercher…" />
+        </div>
+
+
       </div>
       <div className="mt-6 flex items-center justify-between gap-4">
         <div className="text-xs text-black/40">Valeur d&apos;achat : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
