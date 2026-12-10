@@ -167,9 +167,12 @@ export default function PrintPage() {
       )}
 
       {doc.startsWith("bl") && (
-        <div className="mt-10 grid grid-cols-2 gap-6 text-[11px]">
-          <div className="h-24 rounded border-2 border-black p-2">Signature départ (nom, date) :</div>
-          <div className="h-24 rounded border-2 border-black p-2">Signature retour (nom, date) :</div>
+        <div className="mt-10 flex justify-end text-[11px]">
+          <div className="h-24 w-1/2 rounded border-2 border-black p-2">
+            Signature départ
+            <div className="mt-1 text-black/60">Nom :</div>
+            <div className="text-black/60">Date :</div>
+          </div>
         </div>
       )}
     </div>
