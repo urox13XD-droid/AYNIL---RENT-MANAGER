@@ -99,7 +99,7 @@ export function Modal({ open, onClose, title, children }: { open: boolean; onClo
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-white/60 p-6 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/10 p-6 backdrop-blur-[1px]" onClick={onClose}>
       <div role="dialog" className="mt-16 w-full max-w-lg rounded-xl border-[3px] border-black bg-white shadow-comic-lg" onClick={(e) => e.stopPropagation()}>
         <header className="flex items-center justify-between border-b-2 border-black px-4 py-2">
           <h2 className="font-display text-xl uppercase tracking-wide">{title}</h2>
