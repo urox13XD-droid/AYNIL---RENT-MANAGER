@@ -14,6 +14,7 @@ const navBtn =
 
 const NAV = [
   { href: "/", label: "Home" },
+  { href: "/settings", label: "Settings" },
   { href: "/projects", label: "Projects" },
   { href: "/planning", label: "Planning" },
   { href: "/inventory", label: "Inventory" },

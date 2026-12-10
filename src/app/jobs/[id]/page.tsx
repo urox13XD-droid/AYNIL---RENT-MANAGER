@@ -10,6 +10,7 @@ import { db, humanError } from "@/lib/supabase";
 import { daysBetween, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useJobActions } from "@/lib/useJobActions";
+import { BenchPicker } from "@/components/BenchPicker";
 import { EMPTY_PERIODS, JobPeriodsFields, periodsFromJob, periodsToRow, type Periods } from "@/components/job/JobPeriods";
 import type { Job, JobGroup, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
 
@@ -25,15 +26,18 @@ export default function JobPage() {
   const [tab, setTab] = useState<Tab>("liste");
   const [error, setError] = useState<string | null>(null);
   const [dates, setDates] = useState<Periods>(EMPTY_PERIODS);
+  const [benches, setBenches] = useState<string[]>([]);
 
   const load = useCallback(async () => {
-    const [j, l, r, q, g] = await Promise.all([
+    const [j, l, r, q, g, b] = await Promise.all([
       db().from("jobs").select("*, projects(name, number, clients(name))").eq("id", id).single(),
       db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id), group:job_groups(name, discount_pct, sort_order, created_at)").eq("job_id", id),
       db().from("reservations").select("*, devices(serial_number, item_id)").eq("job_id", id),
       db().from("quotes").select("*").eq("job_id", id).order("created_at"),
       db().from("job_groups").select("*").eq("job_id", id).order("sort_order").order("created_at"),
+      db().from("job_benches").select("bench_id").eq("job_id", id),
     ]);
+    setBenches(((b.data ?? []) as { bench_id: string }[]).map((x) => x.bench_id));
     setGroups((g.data ?? []) as JobGroup[]);
     const jj = j.data as Job;
     setJob(jj);
@@ -43,7 +47,7 @@ export default function JobPage() {
     setQuotes((q.data ?? []) as Quote[]);
   }, [id]);
 
-  useRealtime(["jobs", "job_lines", "reservations", "job_groups"], load, id);
+  useRealtime(["jobs", "job_lines", "reservations", "job_groups", "job_benches"], load, id);
   const actions = useJobActions(id, load, setError);
 
   const run = async (p: PromiseLike<{ error: { message?: string; code?: string } | null }>) => {
@@ -99,6 +103,15 @@ export default function JobPage() {
               Appliquer
             </Button>
           )}
+          <BenchPicker
+            testsStart={job.tests_start ?? null}
+            testsEnd={job.tests_end ?? null}
+            jobId={job.id}
+            value={benches}
+            onToggle={(b, on) =>
+              void run(on ? db().from("job_benches").insert({ job_id: job.id, bench_id: b }) : db().from("job_benches").delete().eq("job_id", job.id).eq("bench_id", b))
+            }
+          />
           <Field label="Statut">
             <select
               className={inputCls}

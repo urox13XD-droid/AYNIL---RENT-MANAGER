@@ -23,6 +23,8 @@ export function humanError(e: { message?: string; code?: string } | null | undef
   const m = e.message ?? "";
   if (m.includes("reservations_no_overlap")) return "N° de série déjà réservé sur ces dates.";
   if (m.includes("Unité non disponible")) return m;
+  if (m.includes("job_benches_no_overlap")) return "Test bench already booked on these dates.";
+  if (m.includes("No test period")) return "Set test dates first.";
   if (e.code === "23503") return "Utilisé ailleurs, suppression impossible.";
   if (e.code === "23505") return "Existe déjà.";
   if (e.code === "42501") return "Droits insuffisants.";

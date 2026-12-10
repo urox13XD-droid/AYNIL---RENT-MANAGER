@@ -44,6 +44,17 @@ export function LinesTab({
   const [proposal, setProposal] = useState<{ title: string; options: OptionRow[] } | null>(null);
   const rank = useCategoryRank();
   const ordered = orderLines(lines, rank);
+  // à l'ouverture du job : premier article de la liste sélectionné (planning déjà affiché)
+  const [autoPicked, setAutoPicked] = useState(false);
+  if (!autoPicked && ordered.length) {
+    setAutoPicked(true);
+    const first = ordered.find((l) => l.item_id);
+    if (first && !anchor) {
+      setAnchor(first.id);
+      setSelected([first.id]);
+      setRangeStart(first.id);
+    }
+  }
   const current = lines.find((l) => l.id === anchor) ?? null;
   const g = () => (activeGroup && groups.some((x) => x.id === activeGroup) ? activeGroup : null);
 

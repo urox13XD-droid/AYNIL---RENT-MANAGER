@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 
-const KEY = "aynil-rent-dock-height";
+const KEY = "aynil-rent-dock-h2";
 const MIN = 34; // bandeau replié
-const DEFAULT = 260;
+const DEFAULT = 165;
 
 /** panneau fixé en bas de l'écran : on tire le bord haut pour l'agrandir, il reste toujours au moins un bandeau */
 export function PlanningDock({ children }: { children: React.ReactNode }) {

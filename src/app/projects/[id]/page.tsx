@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, Modal } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
-import { fmtDateTime, JOB_STATUS } from "@/lib/format";
+import { fmtDateTime, fromLocalInput, JOB_STATUS } from "@/lib/format";
+import { BenchPicker } from "@/components/BenchPicker";
 import { useRealtime } from "@/lib/useRealtime";
 import { useSites } from "@/lib/useSites";
 import { EMPTY_PERIODS, JobPeriodsFields, periodsToRow, type Periods } from "@/components/job/JobPeriods";
@@ -102,6 +103,8 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
   const [name, setName] = useState("");
   const [periods, setPeriods] = useState<Periods>(EMPTY_PERIODS);
   const [error, setError] = useState<string | null>(null);
+  const [benches, setBenches] = useState<string[]>([]);
+  const tIso = (x: string) => (x ? fromLocalInput(x) : null);
 
   async function create() {
     setError(null);
@@ -114,6 +117,13 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
       .select("id")
       .single();
     if (error) return setError(humanError(error));
+    if (benches.length && row.tests_start && row.tests_end) {
+      const { error: berr } = await db().from("job_benches").insert(benches.map((b) => ({ job_id: data.id, bench_id: b })));
+      if (berr) {
+        await db().from("jobs").delete().eq("id", data.id);
+        return setError(humanError(berr));
+      }
+    }
     onCreated(data.id);
   }
 
@@ -124,6 +134,12 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
           <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <JobPeriodsFields value={periods} onChange={setPeriods} />
+        <BenchPicker
+          testsStart={tIso(periods.testsStart)}
+          testsEnd={tIso(periods.testsEnd)}
+          value={benches}
+          onToggle={(b, on) => setBenches((v) => (on ? [...v, b] : v.filter((x) => x !== b)))}
+        />
         <ErrorBox error={error} />
         <Button variant="solid" onClick={create} disabled={!name.trim() || !periods.shootStart || !periods.shootEnd}>
           Créer

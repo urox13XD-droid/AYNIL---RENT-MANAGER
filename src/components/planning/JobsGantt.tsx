@@ -16,6 +16,11 @@ const BEFORE = 60; // jours avant la date de référence
 const AFTER = 180; // jours après
 
 type Row = Job & { projects: { name: string; number: string; clients: { name: string } | null } | null };
+type BenchRow = { id: string; name: string };
+type Booking = {
+  bench_id: string;
+  job: { id: string; number: string; name: string; status: Job["status"]; tests_start: string; tests_end: string; projects: { name: string } | null };
+};
 export type GanttHandle = { scrollDays: (n: number) => void; goTo: (d: Date) => void };
 
 const startOfDay = (t: number) => {
@@ -24,9 +29,11 @@ const startOfDay = (t: number) => {
 };
 
 /** une ligne par job : essais (hachuré), tournage (couleur du statut), jusqu'au retour (clair). Défilement horizontal. */
-export function JobsGantt({ q, ref }: { q: string; ref?: React.Ref<GanttHandle> }) {
+export function JobsGantt({ q, view = "jobs", ref }: { q: string; view?: "jobs" | "benches"; ref?: React.Ref<GanttHandle> }) {
   const { siteId } = useSites();
   const [jobs, setJobs] = useState<Row[]>([]);
+  const [benches, setBenches] = useState<BenchRow[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>([]);
   const [anchor, setAnchor] = useState(() => startOfDay(Date.now()));
   const [now] = useState(() => Date.now());
   const scroller = useRef<HTMLDivElement>(null);
@@ -47,8 +54,18 @@ export function JobsGantt({ q, ref }: { q: string; ref?: React.Ref<GanttHandle> 
       .gt("ends_at", new Date(from).toISOString())
       .order("starts_at");
     setJobs((data ?? []) as Row[]);
+    const [b, k] = await Promise.all([
+      db().from("test_benches").select("id, name").order("sort_order").order("name"),
+      db()
+        .from("job_benches")
+        .select("bench_id, job:jobs(id, number, name, status, tests_start, tests_end, projects(name))")
+        .eq("active", true)
+        .filter("period", "ov", `[${new Date(from).toISOString()},${new Date(to).toISOString()})`),
+    ]);
+    setBenches((b.data ?? []) as BenchRow[]);
+    setBookings((k.data ?? []) as unknown as Booking[]);
   }, [siteId, from, to]);
-  useRealtime(["jobs"], load, "gantt");
+  useRealtime(["jobs", "test_benches", "job_benches"], load, "gantt");
 
   // position demandée (au chargement, ou après un saut de date)
   useEffect(() => {
@@ -126,7 +143,42 @@ export function JobsGantt({ q, ref }: { q: string; ref?: React.Ref<GanttHandle> 
           </div>
         </div>
 
-        {rows.length === 0 ? (
+        {view === "benches" ? (
+          benches.length === 0 ? (
+            <div className="sticky left-0 p-4" style={{ width: "min(100%, 600px)" }}>
+              <Empty>—</Empty>
+            </div>
+          ) : (
+            benches.map((b) => (
+              <div key={b.id} className="flex border-b border-black/10">
+                <div className="sticky left-0 z-10 shrink-0 truncate border-r-2 border-black bg-white px-2 py-1 text-xs font-bold" style={{ width: LABEL }}>
+                  {b.name}
+                </div>
+                <div className="relative h-8" style={{ width: nDays * COL, backgroundImage: `repeating-linear-gradient(90deg, transparent 0 ${COL - 1}px, rgba(0,0,0,0.05) ${COL - 1}px ${COL}px)` }}>
+                  {todayX !== null && <div className="absolute bottom-0 top-0 w-0.5 bg-black" style={{ left: todayX }} />}
+                  {bookings
+                    .filter((k) => k.bench_id === b.id && k.job)
+                    .filter((k) => !term || `${k.job.number} ${k.job.name} ${k.job.projects?.name}`.toLowerCase().includes(term))
+                    .map((k) => {
+                      const s = seg(k.job.tests_start, k.job.tests_end);
+                      if (!s) return null;
+                      return (
+                        <Link
+                          key={k.job.id}
+                          href={`/jobs/${k.job.id}`}
+                          title={`${k.job.number} · ${k.job.projects?.name} — ${k.job.name}`}
+                          className="absolute top-1 bottom-1 truncate rounded border-[1.5px] border-black px-1 text-[10px] font-bold leading-[22px]"
+                          style={{ left: s.left, width: Math.max(s.width, 6), backgroundColor: JOB_STATUS[k.job.status].color }}
+                        >
+                          {k.job.number} · {k.job.projects?.name} — {k.job.name}
+                        </Link>
+                      );
+                    })}
+                </div>
+              </div>
+            ))
+          )
+        ) : rows.length === 0 ? (
           <div className="sticky left-0 p-4" style={{ width: "min(100%, 600px)" }}>
             <Empty>Aucun job</Empty>
           </div>
