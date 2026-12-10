@@ -37,6 +37,7 @@ export function LinesTab({
   const [selectedGroup, setSelectedGroup] = useState<string | null>(null); // ligne de groupe sélectionnée
   const [activeGroup, setActiveGroup] = useState<string | null>(null); // groupe où vont les ajouts
   const [renaming, setRenaming] = useState<string | null>(null);
+  const [rangeStart, setRangeStart] = useState<string | null>(null); // début d'une sélection Maj
   const qtyTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [flash, setFlash] = useState<string | null>(null);
   const [proposal, setProposal] = useState<{ title: string; options: OptionRow[] } | null>(null);
@@ -72,6 +73,7 @@ export function LinesTab({
   const selectOnly = (id: string | null) => {
     setSelectedGroup(null);
     if (id) setActiveGroup(lines.find((l) => l.id === id)?.group_id ?? null);
+    setRangeStart(id);
     setAnchor(id);
     setSelected(id ? [id] : []);
     if (id) setPickedItem(null);
@@ -157,10 +159,52 @@ export function LinesTab({
     if (id) selectOnly(id);
   }
 
-  // raccourcis clavier (hors champs de saisie) : Ctrl/Cmd + C, V, Z — Suppr
-  const keys = useRef({ doCopy, doPaste, doDelete, undo: actions.undo });
+  // rangées affichées : lignes sans groupe, puis chaque groupe (même vide) suivi de ses lignes
+  type RowT = { kind: "group"; group: JobGroup } | { kind: "line"; line: JobLine };
+  const rows: RowT[] = [
+    ...ordered.filter((l) => !l.group_id || !groups.some((x) => x.id === l.group_id)).map((line) => ({ kind: "line" as const, line })),
+    ...groups.flatMap((grp) => [
+      { kind: "group" as const, group: grp },
+      ...ordered.filter((l) => l.group_id === grp.id).map((line) => ({ kind: "line" as const, line })),
+    ]),
+  ];
+
+  // ordre d'affichage des lignes (groupes compris)
+  const displayIds = () => rows.filter((r) => r.kind === "line").map((r) => (r as { line: JobLine }).line.id);
+  const rangeIds = (a: string, b: string) => {
+    const ids = displayIds();
+    const [i, j] = [ids.indexOf(a), ids.indexOf(b)].sort((x, y) => x - y);
+    return i < 0 ? [b] : ids.slice(i, j + 1);
+  };
+  // flèches : ligne précédente / suivante ; avec Maj : étend la sélection
+  function move(dir: 1 | -1, extend: boolean) {
+    const ids = displayIds();
+    if (!ids.length) return;
+    const idx = anchor ? ids.indexOf(anchor) : -1;
+    const next = ids[idx < 0 ? (dir > 0 ? 0 : ids.length - 1) : Math.min(ids.length - 1, Math.max(0, idx + dir))];
+    if (extend) {
+      setSelected(rangeIds(rangeStart ?? anchor ?? next, next));
+      setAnchor(next);
+      setSelectedGroup(null);
+      setPickedItem(null);
+    } else selectOnly(next);
+    document.querySelector(`[data-line="${next}"]`)?.scrollIntoView({ block: "nearest" });
+  }
+  function selectAll() {
+    const ids = displayIds();
+    setSelected(ids);
+    setSelectedGroup(null);
+    if (ids.length) {
+      setRangeStart(ids[0]);
+      setAnchor(ids[ids.length - 1]);
+    }
+  }
+
+  // raccourcis clavier (hors champs de saisie), Mac (Cmd) et PC (Ctrl) :
+  // C copier, V coller, Z annuler, A tout sélectionner — Suppr / Retour arrière — flèches (+ Maj) — Échap
+  const keys = useRef({ doCopy, doPaste, doDelete, undo: actions.undo, move, selectAll, clear: () => selectOnly(null) });
   useEffect(() => {
-    keys.current = { doCopy, doPaste, doDelete, undo: actions.undo };
+    keys.current = { doCopy, doPaste, doDelete, undo: actions.undo, move, selectAll, clear: () => selectOnly(null) };
   });
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
@@ -177,6 +221,14 @@ export function LinesTab({
       } else if (mod && k === "z") {
         e.preventDefault();
         void keys.current.undo();
+      } else if (mod && k === "a") {
+        e.preventDefault();
+        keys.current.selectAll();
+      } else if (k === "arrowdown" || k === "arrowup") {
+        e.preventDefault();
+        keys.current.move(k === "arrowdown" ? 1 : -1, e.shiftKey);
+      } else if (k === "escape") {
+        keys.current.clear();
       } else if (k === "delete" || k === "backspace") {
         e.preventDefault();
         void keys.current.doDelete();
@@ -187,28 +239,20 @@ export function LinesTab({
   }, []);
 
   function clickRow(e: React.MouseEvent, id: string) {
-    if (e.shiftKey && anchor) {
-      const ids = ordered.map((l) => l.id);
-      const [a, b] = [ids.indexOf(anchor), ids.indexOf(id)].sort((x, y) => x - y);
-      setSelected(ids.slice(a, b + 1));
+    if (e.shiftKey && (rangeStart || anchor)) {
+      e.preventDefault();
+      setSelected(rangeIds((rangeStart ?? anchor)!, id));
+      setAnchor(id);
     } else if (e.metaKey || e.ctrlKey) {
       setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
       setAnchor(id);
+      setRangeStart(id);
     } else selectOnly(id);
     setSelectedGroup(null);
     setActiveGroup(lines.find((l) => l.id === id)?.group_id ?? null);
     setPickedItem(null);
   }
 
-  // rangées affichées : lignes sans groupe, puis chaque groupe (même vide) suivi de ses lignes
-  type RowT = { kind: "group"; group: JobGroup } | { kind: "line"; line: JobLine };
-  const rows: RowT[] = [
-    ...ordered.filter((l) => !l.group_id || !groups.some((x) => x.id === l.group_id)).map((line) => ({ kind: "line" as const, line })),
-    ...groups.flatMap((grp) => [
-      { kind: "group" as const, group: grp },
-      ...ordered.filter((l) => l.group_id === grp.id).map((line) => ({ kind: "line" as const, line })),
-    ]),
-  ];
 
   const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
   const cell = "w-full rounded border border-transparent bg-transparent px-1 hover:border-black/30 focus:border-black focus:bg-white";
@@ -324,6 +368,7 @@ export function LinesTab({
                     return (
                       <tr
                         key={l.id}
+                        data-line={l.id}
                         onMouseDown={(e) => {
                           if ((e.target as HTMLElement).closest("input")) return;
                           clickRow(e, l.id);
