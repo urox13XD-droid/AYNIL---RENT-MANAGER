@@ -56,3 +56,23 @@ export const IconUndo = ({ className }: P) =>
   );
 export const IconExpand = ({ className }: P) => base(<path d="M8 3H3v5M16 3h5v5M21 16v5h-5M3 16v5h5" />, className);
 export const IconShrink = ({ className }: P) => base(<path d="M3 8h5V3M21 8h-5V3M16 21v-5h5M8 21v-5H3" />, className);
+// retour partiel : flèche qui rentre dans la caisse
+export const IconReturn = ({ className }: P) =>
+  base(
+    <>
+      <path d="M4 13v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6" />
+      <path d="M12 3v11M8 10l4 4 4-4" />
+    </>,
+    className,
+  );
+// échange : deux flèches courbes opposées (sens inversé)
+export const IconSwap = ({ className }: P) =>
+  base(
+    <>
+      <path d="M20 9a8 8 0 0 0-14.3-3.3L4 8" />
+      <path d="M4 3v5h5" />
+      <path d="M4 15a8 8 0 0 0 14.3 3.3L20 16" />
+      <path d="M20 21v-5h-5" />
+    </>,
+    className,
+  );

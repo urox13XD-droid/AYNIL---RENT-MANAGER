@@ -79,6 +79,8 @@ export type JobLine = {
   discount_pct: number;
   is_free: boolean;
   comment: string | null;
+  active_from?: string | null; // arrivé par échange en cours de job
+  returned_at?: string | null; // retour partiel
   items?: Pick<Item, "name" | "daily_rate" | "serialized" | "ref" | "category_id"> | null;
 };
 
@@ -91,6 +93,8 @@ export type Reservation = {
   state: ReservationState;
   out_at: string | null;
   returned_at: string | null;
+  starts_late?: string | null;
+  ends_early?: string | null;
   devices?: { serial_number: string; item_id: string } | null;
 };
 

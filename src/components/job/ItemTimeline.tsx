@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { IconSwap } from "@/components/icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "@/lib/supabase";
 import { DEVICE_STATUS, JOB_STATUS } from "@/lib/format";
@@ -15,8 +16,19 @@ const startOfDay = (t: number) => {
 };
 
 type Dev = { id: string; serial_number: string; status: DeviceStatus };
-type Res = { device_id: string; job: Use["job"] };
-type Use = { qty: number; job: { id: string; number: string; name: string; status: JobStatus; starts_at: string; ends_at: string; projects: { name: string } | null } };
+type JobInfo = { id: string; number: string; name: string; status: JobStatus; starts_at: string; ends_at: string; projects: { name: string } | null };
+type Res = { device_id: string; state: string; starts_late: string | null; ends_early: string | null; job: JobInfo };
+type Seg = { qty: number; a: number; b: number };
+type Use = { qty: number; job: JobInfo; segs: Seg[]; swaps: number[] };
+type Swap = {
+  at: string;
+  from_item_id: string | null;
+  from_device_id: string | null;
+  to_item_id: string | null;
+  to_device_id: string | null;
+  line: { quantity: number } | null;
+  job: JobInfo;
+};
 
 /**
  * Planning de l'article sélectionné : dispo restante par jour + jobs qui l'utilisent.
@@ -39,6 +51,7 @@ export function ItemTimeline({
   const [uses, setUses] = useState<Use[]>([]);
   const [devs, setDevs] = useState<Dev[]>([]);
   const [res, setRes] = useState<Res[]>([]);
+  const [swaps, setSwaps] = useState<Swap[]>([]);
   const [mode, setMode] = useState<"qty" | "serial">(() =>
     typeof window !== "undefined" && localStorage.getItem("aynil-rent-tl-mode") === "serial" ? "serial" : "qty",
   );
@@ -69,21 +82,48 @@ export function ItemTimeline({
       const { data } = await db().from("stock_levels").select("quantity").eq("item_id", itemId);
       setTotal((data ?? []).reduce((s, r) => s + r.quantity, 0));
     }
-    const { data } = await db()
-      .from("job_lines")
-      .select("quantity, job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))")
-      .eq("item_id", itemId)
-      .lt("job.starts_at", toIso)
-      .gt("job.ends_at", fromIso)
-      .in("job.status", ["option", "confirmed", "out"]);
-    // une ligne par job (plusieurs lignes du même article dans un job = quantités additionnées)
+    const JOB = "job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))";
+    const [{ data }, { data: sw }] = await Promise.all([
+      db()
+        .from("job_lines")
+        .select(`quantity, active_from, returned_at, ${JOB}`)
+        .eq("item_id", itemId)
+        .lt("job.starts_at", toIso)
+        .gt("job.ends_at", fromIso)
+        .in("job.status", ["option", "confirmed", "out"]),
+      db()
+        .from("line_swaps")
+        .select(`at, from_item_id, from_device_id, to_item_id, to_device_id, line:job_lines(quantity), ${JOB}`)
+        .or(`from_item_id.eq.${itemId},to_item_id.eq.${itemId}`)
+        .lt("job.starts_at", toIso)
+        .gt("job.ends_at", fromIso)
+        .in("job.status", ["option", "confirmed", "out"]),
+    ]);
+    const swapList = (sw ?? []) as unknown as Swap[];
+    setSwaps(swapList);
+    // une ligne par job ; chaque ligne compte de son arrivée (échange) à son retour
+    const t = (x: string) => new Date(x).getTime();
     const byJob = new Map<string, Use>();
-    for (const r of (data ?? []) as unknown as { quantity: number; job: Use["job"] }[]) {
-      const u = byJob.get(r.job.id);
-      if (u) u.qty += r.quantity;
-      else byJob.set(r.job.id, { qty: r.quantity, job: r.job });
+    const get = (job: JobInfo) => {
+      let u = byJob.get(job.id);
+      if (!u) byJob.set(job.id, (u = { qty: 0, job, segs: [], swaps: [] }));
+      return u;
+    };
+    for (const r of (data ?? []) as unknown as { quantity: number; active_from: string | null; returned_at: string | null; job: JobInfo }[]) {
+      const u = get(r.job);
+      u.qty += r.quantity;
+      u.segs.push({ qty: r.quantity, a: t(r.active_from ?? r.job.starts_at), b: t(r.returned_at ?? r.job.ends_at) });
     }
-    setUses(Array.from(byJob.values()).sort((a, b) => a.job.starts_at.localeCompare(b.job.starts_at)));
+    for (const s of swapList) {
+      const u = get(s.job);
+      u.swaps.push(t(s.at));
+      // l'article a quitté la ligne par échange : il compte jusqu'à l'échange
+      if (s.from_item_id === itemId && s.to_item_id !== itemId && !s.from_device_id) {
+        u.segs.push({ qty: s.line?.quantity ?? 1, a: t(s.job.starts_at), b: t(s.at) });
+        if (!u.qty) u.qty = s.line?.quantity ?? 1;
+      }
+    }
+    setUses(Array.from(byJob.values()).filter((u) => u.segs.length).sort((a, b) => a.job.starts_at.localeCompare(b.job.starts_at)));
     if (serialized) {
       const { data: d } = await db().from("devices").select("id, serial_number, status").eq("item_id", itemId).neq("status", "sold").order("serial_number");
       const list = (d ?? []) as Dev[];
@@ -91,12 +131,13 @@ export function ItemTimeline({
       if (list.length) {
         const { data: r } = await db()
           .from("reservations")
-          .select("device_id, job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))")
+          .select("device_id, state, starts_late, ends_early, job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))")
           .in("device_id", list.map((x) => x.id))
-          .in("state", ["reserved", "out"])
+          .in("state", ["reserved", "out", "returned"])
           .lt("job.starts_at", toIso)
           .gt("job.ends_at", fromIso);
-        setRes((r ?? []) as unknown as Res[]);
+        // rentré : affiché seulement si rentré avant la fin (retour partiel / échange)
+        setRes(((r ?? []) as unknown as Res[]).filter((x) => x.state !== "returned" || x.ends_early));
       } else setRes([]);
     } else {
       setDevs([]);
@@ -106,7 +147,7 @@ export function ItemTimeline({
     void refreshKey;
   }, [itemId, serialized, from, to, refreshKey]);
 
-  useRealtime(["job_lines", "jobs", "devices", "stock_levels", "reservations"], load, `tl-${itemId}`);
+  useRealtime(["job_lines", "jobs", "devices", "stock_levels", "reservations", "line_swaps"], load, `tl-${itemId}`);
 
   const recenter = useCallback(() => {
     if (scroller.current) scroller.current.scrollLeft = (BEFORE - 3) * COL;
@@ -119,7 +160,17 @@ export function ItemTimeline({
 
   const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / (to - from)) * 100));
   const usedOn = (d: number) =>
-    uses.filter((u) => new Date(u.job.starts_at).getTime() < d + DAY && new Date(u.job.ends_at).getTime() > d).reduce((s, u) => s + u.qty, 0);
+    uses.reduce((s, u) => s + u.segs.filter((g) => g.a < d + DAY && g.b > d).reduce((n, g) => n + g.qty, 0), 0);
+  const swapIcon = (at: number) => (
+    <span
+      key={at}
+      className="absolute top-0 z-20 flex h-6 w-5 -translate-x-1/2 items-center justify-center rounded-full bg-white text-black"
+      style={{ left: `${pct(at)}%` }}
+      title={new Date(at).toLocaleString("fr-FR")}
+    >
+      <IconSwap className="h-3.5 w-3.5" />
+    </span>
+  );
   const cols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
   const jobStart = refStart;
   const jobEnd = refEnd;
@@ -174,12 +225,14 @@ export function ItemTimeline({
                   {res
                     .filter((r) => r.device_id === dv.id)
                     .map((r) => {
-                      const l = pct(new Date(r.job.starts_at).getTime());
-                      const w = pct(new Date(r.job.ends_at).getTime()) - l;
+                      const a = Math.max(new Date(r.job.starts_at).getTime(), r.starts_late ? new Date(r.starts_late).getTime() : 0);
+                      const b = Math.min(new Date(r.job.ends_at).getTime(), r.ends_early ? new Date(r.ends_early).getTime() : Infinity);
+                      const l = pct(a);
+                      const w = pct(b) - l;
                       const self = r.job.id === job?.id;
                       return (
                         <Link
-                          key={r.job.id}
+                          key={`${r.job.id}-${a}`}
                           href={`/jobs/${r.job.id}`}
                           title={`${dv.serial_number} · ${r.job.number} · ${r.job.projects?.name} — ${r.job.name}`}
                           className={`absolute top-0.5 bottom-0.5 truncate rounded border-[1.5px] px-1 text-[10px] font-bold leading-[18px] ${self ? "border-black" : "border-black/50"}`}
@@ -189,6 +242,9 @@ export function ItemTimeline({
                         </Link>
                       );
                     })}
+                  {swaps
+                    .filter((s) => s.from_device_id === dv.id || s.to_device_id === dv.id)
+                    .map((s) => swapIcon(new Date(s.at).getTime()))}
                   <span className="sticky left-0 z-10 inline-block bg-white/90 px-1 text-[10px] font-bold leading-6">
                     {dv.serial_number}
                     {dv.status !== "ok" && <span className="ml-1 text-black/50">{DEVICE_STATUS[dv.status].label}</span>}
@@ -218,11 +274,12 @@ export function ItemTimeline({
             <div className="py-3 text-center text-black/40">—</div>
           ) : (
             uses.map((u) => {
-              const l = pct(new Date(u.job.starts_at).getTime());
-              const w = pct(new Date(u.job.ends_at).getTime()) - l;
+              const l = pct(Math.min(...u.segs.map((g) => g.a)));
+              const w = pct(Math.max(...u.segs.map((g) => g.b))) - l;
               const self = u.job.id === job?.id;
               return (
                 <div key={u.job.id} className="relative h-6 border-b border-black/5">
+                  {u.swaps.map((at) => swapIcon(at))}
                   <Link
                     href={`/jobs/${u.job.id}`}
                     title={`${u.job.number} · ${u.job.projects?.name} — ${u.job.name}`}

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Badge, Card, Empty } from "@/components/ui";
-import { db } from "@/lib/supabase";
+import { db, humanError } from "@/lib/supabase";
 import { lineName, orderLines } from "@/lib/pricing";
 import { usePickedItem, useOnPickAdd } from "@/lib/jobPicker";
 import { useCategoryRank } from "@/lib/useCatalog";
@@ -12,7 +12,8 @@ import { SerialPanel, type PanelItem } from "./SerialPanel";
 import { OptionsModal, type OptionRow } from "./OptionsModal";
 import { ItemTimeline } from "./ItemTimeline";
 import { PlanningDock } from "./PlanningDock";
-import { IconCopy, IconGroup, IconLine, IconPaste, IconTrash, IconUndo } from "@/components/icons";
+import { IconCopy, IconGroup, IconLine, IconPaste, IconReturn, IconSwap, IconTrash, IconUndo } from "@/components/icons";
+import { SwapModal } from "./SwapModal";
 
 // bleus de l'écran (jamais imprimés)
 const ROW_ITEM = "bg-[#c9dcf5]";
@@ -41,6 +42,8 @@ export function LinesTab({
   const [rangeStart, setRangeStart] = useState<string | null>(null); // début d'une sélection Maj
   const qtyTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [flash, setFlash] = useState<string | null>(null);
+  const [mode, setMode] = useState<"none" | "return" | "swap">("none"); // retour partiel / échange (double-clic sur une ligne)
+  const [swapLine, setSwapLine] = useState<JobLine | null>(null);
   const [proposal, setProposal] = useState<{ title: string; options: OptionRow[] } | null>(null);
   const rank = useCategoryRank();
   const ordered = orderLines(lines, rank);
@@ -78,10 +81,20 @@ export function LinesTab({
         ? null
         : pickedItem;
 
-  const say = (m: string) => {
+  const say = (m: string, ms = 1800) => {
     setFlash(m);
-    setTimeout(() => setFlash(null), 1800);
+    setTimeout(() => setFlash(null), ms);
   };
+  async function lineAction(l: JobLine) {
+    if (!l.item_id) return;
+    if (mode === "return") {
+      const { error } = await db().rpc("return_line", { p_line: l.id, p_undo: !!l.returned_at });
+      if (error) say(humanError(error), 3500);
+    } else if (mode === "swap") {
+      if (l.returned_at) return say("Line already returned", 3500);
+      setSwapLine(l);
+    }
+  }
   const selectOnly = (id: string | null) => {
     setSelectedGroup(null);
     if (id) setActiveGroup(lines.find((l) => l.id === id)?.group_id ?? null);
@@ -266,7 +279,11 @@ export function LinesTab({
   }
 
 
-  const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
+  const backWithLine = (l: JobLine, r: Reservation) => r.state === "returned" && !!l.returned_at && r.returned_at === l.returned_at;
+  const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && (r.state === "reserved" || r.state === "out" || backWithLine(l, r)));
+  // n° de série sortis par un échange (affichés barrés)
+  const swappedOut = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state === "returned" && !!r.ends_early && !backWithLine(l, r));
+  const dm = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" });
   const cell = "w-full rounded border border-transparent bg-transparent px-1 hover:border-black/30 focus:border-black focus:bg-white";
 
   const tools: { icon: React.ReactNode; label: string; title: string; on: () => void; disabled?: boolean }[] = [
@@ -290,6 +307,25 @@ export function LinesTab({
               onClick={t.on}
               disabled={t.disabled}
               className="flex w-14 flex-col items-center gap-0.5 rounded-lg border-[2.5px] border-black bg-white py-1.5 shadow-comic-sm transition hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-black"
+            >
+              {t.icon}
+              <span className="text-[9px] font-bold uppercase tracking-wide">{t.label}</span>
+            </button>
+          ))}
+          <div className="my-1 hidden border-t-2 border-black/20 lg:block" />
+          {(
+            [
+              { m: "return", icon: <IconReturn />, label: "Return", title: "Partial return" },
+              { m: "swap", icon: <IconSwap />, label: "Swap", title: "Swap" },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.m}
+              title={t.title}
+              onClick={() => setMode(mode === t.m ? "none" : t.m)}
+              className={`flex w-14 flex-col items-center gap-0.5 rounded-lg border-[2.5px] border-black py-1.5 shadow-comic-sm transition ${
+                mode === t.m ? "bg-black text-white" : "bg-white hover:bg-black/10"
+              }`}
             >
               {t.icon}
               <span className="text-[9px] font-bold uppercase tracking-wide">{t.label}</span>
@@ -385,7 +421,11 @@ export function LinesTab({
                           if ((e.target as HTMLElement).closest("input")) return;
                           clickRow(e, l.id);
                         }}
-                        className={`cursor-default ${acc ? `${ROW_ACC} text-[11.5px]` : `${ROW_ITEM} text-[12.5px] font-semibold`} ${sel ? ROW_SEL : ""}`}
+                        onDoubleClick={(e) => {
+                          if (mode === "none" || (e.target as HTMLElement).closest("input")) return;
+                          void lineAction(l);
+                        }}
+                        className={`${mode !== "none" && l.item_id ? "cursor-pointer" : "cursor-default"} ${l.returned_at ? "opacity-50" : ""} ${acc ? `${ROW_ACC} text-[11.5px]` : `${ROW_ITEM} text-[12.5px] font-semibold`} ${sel ? ROW_SEL : ""}`}
                       >
                         <td>
                           <input
@@ -423,7 +463,14 @@ export function LinesTab({
                         </td>
                         <td className={`max-w-0 truncate whitespace-nowrap ${acc ? "pl-5" : ""}`} title={lineName(l)}>
                           {l.item_id ? (
-                            lineName(l)
+                            <>
+                              {lineName(l)}
+                              {l.returned_at && (
+                                <span className="ml-2 inline-flex items-center gap-0.5 rounded bg-black px-1 align-middle text-[9px] font-bold uppercase text-white">
+                                  <IconReturn className="h-3 w-3" /> {dm(l.returned_at)}
+                                </span>
+                              )}
+                            </>
                           ) : (
                             <input
                               className={`${cell} italic`}
@@ -434,7 +481,15 @@ export function LinesTab({
                             />
                           )}
                         </td>
-                        <td className="max-w-0 truncate whitespace-nowrap text-[11px] font-normal">{loaded.map((r) => r.devices?.serial_number).join(", ")}</td>
+                        <td className="max-w-0 truncate whitespace-nowrap text-[11px] font-normal">
+                          {swappedOut(l).map((r) => (
+                            <span key={r.id} className="mr-1 text-black/40 line-through">
+                              {r.devices?.serial_number}
+                            </span>
+                          ))}
+                          {swappedOut(l).length > 0 && <IconSwap className="mr-1 inline h-3 w-3 align-[-2px]" />}
+                          {loaded.map((r) => r.devices?.serial_number).join(", ")}
+                        </td>
                         <td>
                           <input
                             className={`${cell} text-[11px] font-normal`}
@@ -523,6 +578,19 @@ export function LinesTab({
             .join(",")}
         />
       </PlanningDock>
+
+      {swapLine && (
+        <SwapModal
+          job={job}
+          line={swapLine}
+          reservations={reservations.filter((r) => r.job_line_id === swapLine.id && (r.state === "reserved" || r.state === "out"))}
+          onClose={() => setSwapLine(null)}
+          onDone={() => {
+            setSwapLine(null);
+            say("Swapped");
+          }}
+        />
+      )}
 
       {proposal && (
         <OptionsModal
