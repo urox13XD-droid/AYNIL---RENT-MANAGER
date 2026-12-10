@@ -94,6 +94,14 @@ export default function ItemPage() {
     setTimeout(() => setSaved(false), 1500);
   }
 
+  // copie de la fiche (associés, liés, stock) puis ouverture de la copie pour la modifier
+  async function duplicate() {
+    setError(null);
+    const { data, error } = await db().rpc("duplicate_item", { p_item: id });
+    if (error) return setError(humanError(error));
+    router.push(`/inventory/${data as string}`);
+  }
+
   async function removeItem() {
     if (!item || !confirm(`Supprimer « ${item.name} » ?`)) return;
     const { error } = await db().from("items").delete().eq("id", id);
@@ -367,7 +375,10 @@ export default function ItemPage() {
           </Card>
         )}
       </div>
-      <div className="mt-4 text-xs text-black/40">Valeur d&apos;achat : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
+      <div className="mt-6 flex items-center justify-between gap-4">
+        <div className="text-xs text-black/40">Valeur d&apos;achat : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
+        <Button onClick={duplicate}>Créer une copie</Button>
+      </div>
     </div>
   );
 }
