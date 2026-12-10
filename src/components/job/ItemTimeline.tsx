@@ -83,7 +83,7 @@ export function ItemTimeline({
     recenter();
   }, [recenter, itemId, job.id]);
 
-  if (!itemId) return <div className="py-6 text-center text-sm text-black/40">Sélectionner un article</div>;
+  if (!itemId) return <div className="py-6 text-center text-sm text-black/40">—</div>;
 
   const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / (to - from)) * 100));
   const usedOn = (d: number) =>
@@ -105,7 +105,7 @@ export function ItemTimeline({
           Job
         </button>
         <span className="font-display text-sm uppercase">{itemName}</span>
-        <span className="text-black/50">· {total} au total</span>
+        <span className="text-black/50">· {total} total</span>
       </div>
       <div ref={scroller} className="overflow-x-auto rounded-lg border-2 border-black pb-1">
         <div style={{ width: days.length * COL }}>
@@ -137,7 +137,7 @@ export function ItemTimeline({
           </div>
           {/* jobs */}
           {uses.length === 0 ? (
-            <div className="py-3 text-center text-black/40">Sur aucun job pendant cette période</div>
+            <div className="py-3 text-center text-black/40">—</div>
           ) : (
             uses.map((u) => {
               const l = pct(new Date(u.job.starts_at).getTime());

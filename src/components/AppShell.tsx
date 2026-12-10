@@ -10,13 +10,13 @@ import { useAuth } from "./AuthProvider";
 import { useSites } from "@/lib/useSites";
 
 const navBtn =
-  "flex h-10 w-10 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-xl font-black shadow-comic-sm transition hover:bg-black hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none";
+  "flex h-8 w-9 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-xl font-black shadow-comic-sm transition hover:bg-black hover:text-white active:translate-x-[1px] active:translate-y-[1px] active:shadow-none";
 
 const NAV = [
-  { href: "/", label: "Accueil" },
-  { href: "/projects", label: "Projets" },
+  { href: "/", label: "Home" },
+  { href: "/projects", label: "Projects" },
   { href: "/planning", label: "Planning" },
-  { href: "/inventory", label: "Inventaire" },
+  { href: "/inventory", label: "Inventory" },
   { href: "/clients", label: "Clients" },
 ];
 
@@ -75,20 +75,20 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
         <Link href="/" className="self-center">
           <Logo subtitle="RENT MANAGER" />
         </Link>
-        <div className="mt-4 flex justify-center gap-2">
-          <button onClick={() => router.back()} title="Page précédente" className={navBtn}>
+        <div className="mt-3 flex justify-center gap-2">
+          <button onClick={() => router.back()} title="Back" className={navBtn}>
             ←
           </button>
-          <button onClick={() => window.history.forward()} title="Page suivante" className={navBtn}>
+          <button onClick={() => window.history.forward()} title="Forward" className={navBtn}>
             →
           </button>
         </div>
-        <nav className="mt-4 flex flex-col gap-1.5">
+        <nav className="mt-3 flex flex-col">
           {NAV.map((n) => (
             <Link
               key={n.href}
               href={n.href}
-              className={`rounded-lg border-2 px-3 py-1.5 font-display text-base uppercase tracking-wide transition ${
+              className={`rounded-md border-2 px-3 py-0.5 font-display text-[15px] uppercase leading-6 tracking-wide transition ${
                 active(n.href) ? "border-black bg-black text-white shadow-comic-sm" : "border-transparent hover:border-black"
               }`}
             >
@@ -97,11 +97,11 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
           ))}
         </nav>
         {pathname.startsWith("/jobs/") && (
-          <div className="mt-5 flex flex-col border-t-2 border-black pt-3" style={{ height: "33vh", minHeight: 220 }}>
+          <div className="mt-3 flex min-h-[220px] flex-1 flex-col border-t-2 border-black pt-2">
             <InventoryBrowser />
           </div>
         )}
-        <div className="mt-auto flex flex-col gap-2 text-xs">
+        <div className="mt-auto flex flex-col gap-1 pt-3 text-xs">
           {sites.length > 1 && (
             <select value={siteId ?? ""} onChange={(e) => setSiteId(e.target.value)} className="rounded-lg border-2 border-black px-2 py-1 font-bold">
               {sites.map((s) => (
@@ -111,10 +111,10 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
               ))}
             </select>
           )}
-          {sites.length === 1 && <div className="font-bold uppercase tracking-wide text-black/50">Agence : {sites[0].name}</div>}
+          {sites.length === 1 && <div className="font-bold uppercase tracking-wide text-black/50">Site: {sites[0].name}</div>}
           <div className="font-semibold">{profile?.display_name ?? "…"}</div>
           <button onClick={signOut} className="self-start text-black/50 underline hover:text-black">
-            Se déconnecter
+            Log out
           </button>
         </div>
       </aside>

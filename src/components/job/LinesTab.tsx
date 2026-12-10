@@ -259,12 +259,12 @@ export function LinesTab({
   const cell = "w-full rounded border border-transparent bg-transparent px-1 hover:border-black/30 focus:border-black focus:bg-white";
 
   const tools: { icon: React.ReactNode; label: string; title: string; on: () => void; disabled?: boolean }[] = [
-    { icon: <IconCopy />, label: "Copier", title: "Copier", on: doCopy, disabled: !selected.length },
-    { icon: <IconPaste />, label: "Coller", title: "Coller", on: () => void doPaste() },
-    { icon: <IconLine />, label: "Ligne", title: "Ligne libre", on: () => void doAddCustom() },
-    { icon: <IconGroup />, label: "Groupe", title: "Nouveau groupe", on: () => void doAddGroup() },
-    { icon: <IconTrash />, label: "Suppr.", title: "Supprimer", on: () => void doDelete(), disabled: !selected.length && !selectedGroup },
-    { icon: <IconUndo />, label: "Annuler", title: "Annuler", on: () => void actions.undo(), disabled: !actions.canUndo },
+    { icon: <IconCopy />, label: "Copy", title: "Copy", on: doCopy, disabled: !selected.length },
+    { icon: <IconPaste />, label: "Paste", title: "Paste", on: () => void doPaste() },
+    { icon: <IconLine />, label: "Line", title: "Free line", on: () => void doAddCustom() },
+    { icon: <IconGroup />, label: "Group", title: "New group", on: () => void doAddGroup() },
+    { icon: <IconTrash />, label: "Delete", title: "Delete", on: () => void doDelete(), disabled: !selected.length && !selectedGroup },
+    { icon: <IconUndo />, label: "Undo", title: "Undo", on: () => void actions.undo(), disabled: !actions.canUndo },
   ];
 
   return (
@@ -478,7 +478,7 @@ export function LinesTab({
         </Card>
 
         {/* n° de série */}
-        <Card title="N° de série" className="self-start lg:sticky lg:top-16">
+        <Card title="Serial numbers" className="self-start lg:sticky lg:top-16">
           <SerialPanel
             job={job}
             item={panelItem}

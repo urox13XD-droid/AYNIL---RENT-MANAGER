@@ -42,12 +42,12 @@ export function InventoryBrowser() {
         />
         <input
           className="h-8 min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 text-sm outline-none"
-          placeholder="Rechercher…"
+          placeholder="Search…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
       </div>
-      <div className="mt-1 text-[10px] font-bold uppercase tracking-wide text-black/50">{catalog ? `${total} articles` : "Chargement…"}</div>
+      <div className="mt-1 text-[10px] font-bold uppercase tracking-wide text-black/50">{catalog ? `${total} items` : "…"}</div>
       <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
         {groups.map((g) => {
           const isOpen = searching || open.has(g.id);
@@ -92,7 +92,7 @@ export function InventoryBrowser() {
         onClick={() => picked && jobPicker.add(picked, qty)}
         className="mt-2 shrink-0 rounded-lg border-[2.5px] border-black bg-black py-1 text-xs font-bold uppercase tracking-wide text-white shadow-comic-sm hover:bg-white hover:text-black disabled:opacity-30"
       >
-        Ajouter{picked ? ` ${qty} ×` : ""}
+        ADD{picked ? ` ${qty}` : ""}
       </button>
     </div>
   );

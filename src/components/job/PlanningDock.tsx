@@ -48,8 +48,8 @@ export function PlanningDock({ children }: { children: React.ReactNode }) {
           }}
         >
           <span className="mx-auto h-1 w-12 rounded-full bg-black/25" />
-          <span className="absolute left-4 font-display text-sm uppercase tracking-wide">Planning de l&apos;article</span>
-          <button onClick={() => setOpen(!open)} className="absolute right-20 rounded border-2 border-black px-2 text-xs font-black" title={open ? "Replier" : "Déplier"}>
+          <span className="absolute left-4 font-display text-sm uppercase tracking-wide">Item planning</span>
+          <button onClick={() => setOpen(!open)} className="absolute right-20 rounded border-2 border-black px-2 text-xs font-black" title={open ? "Collapse" : "Expand"}>
             {open ? "▼" : "▲"}
           </button>
         </div>

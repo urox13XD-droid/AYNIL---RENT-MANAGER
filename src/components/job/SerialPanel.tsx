@@ -56,15 +56,15 @@ export function SerialPanel({
 
   useRealtime(["reservations", "devices", "job_lines"], load, `panel-${item?.id}`);
 
-  if (!item) return <Empty>Sélectionner un article</Empty>;
+  if (!item) return <Empty>—</Empty>;
 
   const filters = (
     <div className="flex flex-col gap-1 border-y border-black/15 py-2 text-xs font-semibold">
       <label className="flex items-center gap-1.5">
-        <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Masquer les n° utilisés
+        <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Hide used
       </label>
       <label className="flex items-center gap-1.5">
-        <input type="checkbox" checked={thisSite} onChange={(e) => setThisSite(e.target.checked)} /> Même site que le job
+        <input type="checkbox" checked={thisSite} onChange={(e) => setThisSite(e.target.checked)} /> Same site as job
       </label>
     </div>
   );
@@ -77,11 +77,11 @@ export function SerialPanel({
         {title}
         {filters}
         <div>
-          Dispo : <b>{qtyAvail ?? "…"}</b>
+          Available: <b>{qtyAvail ?? "…"}</b>
         </div>
         {!lineId && (
           <Button variant="solid" onClick={onAddQty}>
-            Ajouter à la liste
+            ADD
           </Button>
         )}
       </div>
@@ -100,15 +100,15 @@ export function SerialPanel({
 
       {mine.length > 0 && (
         <div>
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">Sur ce job</div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">On this job</div>
           <ul className="flex flex-col gap-1">
             {mine.map((r) => (
               <li key={r.id} className="flex items-center justify-between rounded-md border-2 border-black bg-[#c6edfb] px-2 py-1">
                 <span className="font-bold">{r.devices?.serial_number}</span>
                 {r.state === "out" ? (
-                  <Badge color="#baf3db">Sorti</Badge>
+                  <Badge color="#baf3db">Out</Badge>
                 ) : (
-                  <button title="Retirer" className="font-black hover:opacity-50" onClick={() => onRelease(r.id)}>
+                  <button title="Remove" className="font-black hover:opacity-50" onClick={() => onRelease(r.id)}>
                     ×
                   </button>
                 )}
@@ -119,9 +119,9 @@ export function SerialPanel({
       )}
 
       <div>
-        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">Disponibles ({free.length})</div>
+        <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">Available ({free.length})</div>
         {free.length === 0 ? (
-          <div className="text-xs text-black/50">Aucun</div>
+          <div className="text-xs text-black/50">None</div>
         ) : (
           <ul className="flex flex-col gap-1">
             {free.map((r) => (
@@ -141,7 +141,7 @@ export function SerialPanel({
 
       {!onlyFree && (
         <div>
-          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">Pris ou indisponibles ({busy.length})</div>
+          <div className="mb-1 text-[10px] font-bold uppercase tracking-[0.15em] text-black/60">Used / unavailable ({busy.length})</div>
           <ul className="flex flex-col gap-1">
             {busy.map((r) => (
               <li key={r.device_id} className="rounded-md border-2 border-dashed border-black/40 px-2 py-1 text-black/70">
@@ -150,7 +150,7 @@ export function SerialPanel({
                   {r.status !== "ok" ? (
                     <Badge color={DEVICE_STATUS[r.status].color}>{DEVICE_STATUS[r.status].label}</Badge>
                   ) : (
-                    <Badge color="#fedec8">Pris</Badge>
+                    <Badge color="#fedec8">Used</Badge>
                   )}
                 </div>
                 {r.conflict_job_id && (
