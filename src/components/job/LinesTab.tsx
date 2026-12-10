@@ -351,7 +351,6 @@ export function LinesTab({
                               className={`${cell} text-right text-black`}
                               style={{ background: "white" }}
                               defaultValue={Number(grp.discount_pct) || ""}
-                              placeholder="0"
                               key={`${grp.id}-d-${grp.discount_pct}`}
                               onBlur={(e) => {
                                 const v = Math.min(100, Math.max(0, Number(e.target.value) || 0));
@@ -442,7 +441,6 @@ export function LinesTab({
                               max={100}
                               className={`${cell} text-right`}
                               defaultValue={Number(l.discount_pct) || ""}
-                              placeholder="0"
                               key={`${l.id}-d-${l.discount_pct}`}
                               onFocus={() => selectOnly(l.id)}
                               onBlur={(e) => {

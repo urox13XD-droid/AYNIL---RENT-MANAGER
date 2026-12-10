@@ -120,7 +120,7 @@ export default function PlanningPage() {
           <option value={31}>1 mois</option>
           <option value={62}>2 mois</option>
         </select>
-        <input className={`${inputCls} max-w-xs`} placeholder="Afficher un article…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputCls} max-w-xs`} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
       </div>
 
       {byItem.length === 0 ? (

@@ -10,7 +10,7 @@ import type { Item } from "@/lib/types";
 type Hit = Pick<Item, "id" | "name" | "ref" | "daily_rate" | "serialized">;
 
 /** champ de recherche d'article du catalogue, flèches + Entrée au clavier */
-export function ItemSearch({ onPick, placeholder = "Ajouter un article…", exclude = [] }: { onPick: (item: Hit) => void; placeholder?: string; exclude?: string[] }) {
+export function ItemSearch({ onPick, placeholder = "Rechercher…", exclude = [] }: { onPick: (item: Hit) => void; placeholder?: string; exclude?: string[] }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<Hit[]>([]);
   const [idx, setIdx] = useState(0);

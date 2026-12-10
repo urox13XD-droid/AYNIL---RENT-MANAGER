@@ -60,7 +60,7 @@ export default function ProjectsPage() {
     <div>
       <PageTitle actions={<Button variant="solid" onClick={() => setOpen(true)}>+ Nouveau projet</Button>}>Projets</PageTitle>
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <input className={`${inputCls} max-w-sm`} placeholder="Rechercher (nom, numéro)…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className={`${inputCls} max-w-sm`} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide">
           Du
           <input type="date" className={`${inputCls} w-auto`} value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} />
@@ -135,7 +135,7 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
     <Modal open={open} onClose={onClose} title="Nouveau projet">
       <div className="flex flex-col gap-3">
         <Field label="Nom du projet">
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="GAUMONT - Spider-Man" autoFocus />
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <Field label="Client existant">
           <select className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)}>
@@ -149,7 +149,7 @@ function NewProjectModal({ open, onClose, onCreated }: { open: boolean; onClose:
         </Field>
         {!clientId && (
           <Field label="… ou nouveau client">
-            <input className={inputCls} value={newClient} onChange={(e) => setNewClient(e.target.value)} placeholder="GAUMONT" />
+            <input className={inputCls} value={newClient} onChange={(e) => setNewClient(e.target.value)} />
           </Field>
         )}
         <ErrorBox error={error} />

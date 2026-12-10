@@ -164,7 +164,6 @@ export function QuoteTab({
                 className={inputCls}
                 type="number"
                 step="0.01"
-                placeholder="—"
                 value={draft.fixed_total ?? ""}
                 onChange={(e) => set("fixed_total", e.target.value === "" ? null : Number(e.target.value))}
                 onBlur={() => commit({ fixed_total: draft.fixed_total })}

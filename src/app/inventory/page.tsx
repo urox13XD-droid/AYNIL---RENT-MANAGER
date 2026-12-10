@@ -245,7 +245,7 @@ function NewItemModal({ open, onClose, cats, onCreated }: { open: boolean; onClo
     <Modal open={open} onClose={onClose} title="Nouvel article">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Nom" className="col-span-2">
-          <input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="ARRI - LMB-25 (4x5.650) CLIP-ON" autoFocus />
+          <input className={inputCls} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus />
         </Field>
         <Field label="Référence">
           <input className={inputCls} value={f.ref} onChange={(e) => setF({ ...f, ref: e.target.value })} />
@@ -264,7 +264,7 @@ function NewItemModal({ open, onClose, cats, onCreated }: { open: boolean; onClo
           </select>
         </Field>
         <Field label="Nouvelle sous-catégorie">
-          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} placeholder="MATTE BOX" />
+          <input className={inputCls} value={newCat} onChange={(e) => setNewCat(e.target.value)} />
         </Field>
         <Field label="Prix location / jour HT">
           <input className={inputCls} type="number" step="0.01" value={f.daily_rate} onChange={(e) => setF({ ...f, daily_rate: e.target.value })} />

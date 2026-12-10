@@ -230,9 +230,9 @@ export default function ItemPage() {
         </Card>
 
         <div className="flex flex-col gap-5">
-          <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Associer un accessoire…" />
-          <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Ajouter un article lié…" />
-          <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Ajouter une proposition…" />
+          <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Rechercher…" />
+          <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Rechercher…" />
+          <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Rechercher…" />
         </div>
 
         {item.serialized ? (

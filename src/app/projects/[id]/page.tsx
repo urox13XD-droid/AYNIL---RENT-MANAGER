@@ -119,7 +119,7 @@ function NewJobModal({ open, onClose, projectId, onCreated }: { open: boolean; o
     <Modal open={open} onClose={onClose} title="Nouveau job">
       <div className="flex flex-col gap-3">
         <Field label="Nom du job">
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} placeholder="Essais 17 oct" autoFocus />
+          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} autoFocus />
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Début">
