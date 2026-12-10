@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { db } from "@/lib/supabase";
-import { JOB_STATUS } from "@/lib/format";
+import { DEVICE_STATUS, JOB_STATUS } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
-import type { Job, JobStatus } from "@/lib/types";
+import type { DeviceStatus, Job, JobStatus } from "@/lib/types";
 
 const DAY = 86_400_000;
 const COL = 76; // largeur d'un jour (px)
@@ -14,6 +14,8 @@ const startOfDay = (t: number) => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 };
 
+type Dev = { id: string; serial_number: string; status: DeviceStatus };
+type Res = { device_id: string; job: Use["job"] };
 type Use = { qty: number; job: { id: string; number: string; name: string; status: JobStatus; starts_at: string; ends_at: string; projects: { name: string } | null } };
 
 /**
@@ -35,6 +37,15 @@ export function ItemTimeline({
 }) {
   const [total, setTotal] = useState(0);
   const [uses, setUses] = useState<Use[]>([]);
+  const [devs, setDevs] = useState<Dev[]>([]);
+  const [res, setRes] = useState<Res[]>([]);
+  const [mode, setMode] = useState<"qty" | "serial">(() =>
+    typeof window !== "undefined" && localStorage.getItem("aynil-rent-tl-mode") === "serial" ? "serial" : "qty",
+  );
+  const setModeSaved = (m: "qty" | "serial") => {
+    setMode(m);
+    localStorage.setItem("aynil-rent-tl-mode", m);
+  };
   const scroller = useRef<HTMLDivElement>(null);
 
   // un mois avant et après le job, défilable ; affichage calé sur 3 jours avant le job
@@ -73,11 +84,29 @@ export function ItemTimeline({
       else byJob.set(r.job.id, { qty: r.quantity, job: r.job });
     }
     setUses(Array.from(byJob.values()).sort((a, b) => a.job.starts_at.localeCompare(b.job.starts_at)));
+    if (serialized) {
+      const { data: d } = await db().from("devices").select("id, serial_number, status").eq("item_id", itemId).neq("status", "sold").order("serial_number");
+      const list = (d ?? []) as Dev[];
+      setDevs(list);
+      if (list.length) {
+        const { data: r } = await db()
+          .from("reservations")
+          .select("device_id, job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))")
+          .in("device_id", list.map((x) => x.id))
+          .in("state", ["reserved", "out"])
+          .lt("job.starts_at", toIso)
+          .gt("job.ends_at", fromIso);
+        setRes((r ?? []) as unknown as Res[]);
+      } else setRes([]);
+    } else {
+      setDevs([]);
+      setRes([]);
+    }
     // refreshKey : change quand les quantités de l'article changent dans ce job → rechargement immédiat
     void refreshKey;
   }, [itemId, serialized, from, to, refreshKey]);
 
-  useRealtime(["job_lines", "jobs", "devices", "stock_levels"], load, `tl-${itemId}`);
+  useRealtime(["job_lines", "jobs", "devices", "stock_levels", "reservations"], load, `tl-${itemId}`);
 
   const recenter = useCallback(() => {
     if (scroller.current) scroller.current.scrollLeft = (BEFORE - 3) * COL;
@@ -109,6 +138,15 @@ export function ItemTimeline({
         </button>
         <span className="font-display text-sm uppercase">{itemName}</span>
         <span className="text-black/50">· {total} total</span>
+        {serialized && (
+          <div className="ml-auto flex overflow-hidden rounded border-2 border-black text-[11px] font-bold uppercase">
+            {(["qty", "serial"] as const).map((m) => (
+              <button key={m} className={`px-2 ${mode === m ? "bg-black text-white" : ""}`} onClick={() => setModeSaved(m)}>
+                {m === "qty" ? "Quantity" : "Serials"}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
       <div ref={scroller} className="overflow-x-auto rounded-lg border-2 border-black pb-1">
         <div style={{ width: days.length * COL }}>
@@ -123,7 +161,44 @@ export function ItemTimeline({
               );
             })}
           </div>
-          {/* dispo restante par jour */}
+{serialized && mode === "serial" ? (
+            devs.length === 0 ? (
+              <div className="py-3 text-center text-black/40">—</div>
+            ) : (
+              devs.map((dv) => (
+                <div
+                  key={dv.id}
+                  className="relative h-6 border-b border-black/10"
+                  style={{ backgroundColor: dv.status === "ok" ? undefined : DEVICE_STATUS[dv.status].color }}
+                >
+                  {res
+                    .filter((r) => r.device_id === dv.id)
+                    .map((r) => {
+                      const l = pct(new Date(r.job.starts_at).getTime());
+                      const w = pct(new Date(r.job.ends_at).getTime()) - l;
+                      const self = r.job.id === job?.id;
+                      return (
+                        <Link
+                          key={r.job.id}
+                          href={`/jobs/${r.job.id}`}
+                          title={`${dv.serial_number} · ${r.job.number} · ${r.job.projects?.name} — ${r.job.name}`}
+                          className={`absolute top-0.5 bottom-0.5 truncate rounded border-[1.5px] px-1 text-[10px] font-bold leading-[18px] ${self ? "border-black" : "border-black/50"}`}
+                          style={{ left: `${l}%`, width: `${Math.max(w, 1)}%`, backgroundColor: JOB_STATUS[r.job.status].color }}
+                        >
+                          {r.job.number} {r.job.projects?.name} — {r.job.name}
+                        </Link>
+                      );
+                    })}
+                  <span className="sticky left-0 z-10 inline-block bg-white/90 px-1 text-[10px] font-bold leading-6">
+                    {dv.serial_number}
+                    {dv.status !== "ok" && <span className="ml-1 text-black/50">{DEVICE_STATUS[dv.status].label}</span>}
+                  </span>
+                </div>
+              ))
+            )
+          ) : (
+            <>
+                    {/* dispo restante par jour */}
           <div className="grid border-b border-black/20" style={cols}>
             {days.map((d) => {
               const n = total - usedOn(d);
@@ -159,6 +234,8 @@ export function ItemTimeline({
                 </div>
               );
             })
+          )}
+            </>
           )}
         </div>
       </div>
