@@ -32,8 +32,8 @@ export default function PlanningPage() {
         <button className={btn} onClick={() => gantt.current?.goTo(new Date())}>
           Today
         </button>
-        <input type="date" className={`${inputCls} w-auto`} onChange={(e) => e.target.value && gantt.current?.goTo(new Date(`${e.target.value}T00:00:00`))} />
-        <input className={`${inputCls} max-w-xs`} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input type="date" className={`${inputCls} !w-44`} onChange={(e) => e.target.value && gantt.current?.goTo(new Date(`${e.target.value}T00:00:00`))} />
+        <input className={`${inputCls} !w-64`} placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="ml-auto flex flex-wrap gap-3 text-[11px]">
           {(["option", "confirmed", "out", "returned"] as JobStatus[]).map((s) => (
             <span key={s} className="flex items-center gap-1">

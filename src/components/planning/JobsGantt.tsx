@@ -112,8 +112,8 @@ export function JobsGantt({ q, view = "jobs", ref }: { q: string; view?: "jobs" 
     <div ref={scroller} className="overflow-x-auto rounded-xl border-[2.5px] border-black shadow-comic">
       <div className="relative" style={{ width: LABEL + nDays * COL }}>
         {/* en-têtes */}
-        <div className="sticky top-0 z-20 flex border-b-2 border-black bg-white">
-          <div className="sticky left-0 z-30 shrink-0 border-r-2 border-black bg-white" style={{ width: LABEL }} />
+        <div className="sticky top-0 z-40 flex border-b-2 border-black bg-white">
+          <div className="sticky left-0 z-50 shrink-0 border-r-2 border-black bg-white" style={{ width: LABEL }} />
           <div className="relative" style={{ width: nDays * COL }}>
             <div className="relative h-5 border-b border-black/20">
               {months.map((m) => (
@@ -151,7 +151,7 @@ export function JobsGantt({ q, view = "jobs", ref }: { q: string; view?: "jobs" 
           ) : (
             benches.map((b) => (
               <div key={b.id} className="flex border-b border-black/10">
-                <div className="sticky left-0 z-10 shrink-0 truncate border-r-2 border-black bg-white px-2 py-1 text-xs font-bold" style={{ width: LABEL }}>
+                <div className="sticky left-0 z-30 shrink-0 truncate border-r-2 border-black bg-white px-2 py-1 text-xs font-bold" style={{ width: LABEL }}>
                   {b.name}
                 </div>
                 <div className="relative h-8" style={{ width: nDays * COL, backgroundImage: `repeating-linear-gradient(90deg, transparent 0 ${COL - 1}px, rgba(0,0,0,0.05) ${COL - 1}px ${COL}px)` }}>
@@ -192,7 +192,7 @@ export function JobsGantt({ q, view = "jobs", ref }: { q: string; view?: "jobs" 
               <div key={j.id} className="flex border-b border-black/10">
                 <Link
                   href={`/jobs/${j.id}`}
-                  className="sticky left-0 z-10 shrink-0 truncate border-r-2 border-black bg-white px-2 py-1 text-xs hover:underline"
+                  className="sticky left-0 z-30 shrink-0 truncate border-r-2 border-black bg-white px-2 py-1 text-xs hover:underline"
                   style={{ width: LABEL }}
                   title={`${j.projects?.name} — ${j.name}`}
                 >
