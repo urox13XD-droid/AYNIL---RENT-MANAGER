@@ -10,7 +10,7 @@ import { db, humanError } from "@/lib/supabase";
 import { daysBetween, fromLocalInput, JOB_STATUS, toLocalInput } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
 import { useJobActions } from "@/lib/useJobActions";
-import type { Job, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
+import type { Job, JobGroup, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
 
 type Tab = "liste" | "devis" | "documents";
 
@@ -20,17 +20,20 @@ export default function JobPage() {
   const [lines, setLines] = useState<JobLine[]>([]);
   const [reservations, setReservations] = useState<Reservation[]>([]);
   const [quotes, setQuotes] = useState<Quote[]>([]);
+  const [groups, setGroups] = useState<JobGroup[]>([]);
   const [tab, setTab] = useState<Tab>("liste");
   const [error, setError] = useState<string | null>(null);
   const [dates, setDates] = useState({ start: "", end: "" });
 
   const load = useCallback(async () => {
-    const [j, l, r, q] = await Promise.all([
+    const [j, l, r, q, g] = await Promise.all([
       db().from("jobs").select("*, projects(name, number, clients(name))").eq("id", id).single(),
-      db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id)").eq("job_id", id),
+      db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id), group:job_groups(name, discount_pct, sort_order, created_at)").eq("job_id", id),
       db().from("reservations").select("*, devices(serial_number, item_id)").eq("job_id", id),
       db().from("quotes").select("*").eq("job_id", id).order("created_at"),
+      db().from("job_groups").select("*").eq("job_id", id).order("sort_order").order("created_at"),
     ]);
+    setGroups((g.data ?? []) as JobGroup[]);
     const jj = j.data as Job;
     setJob(jj);
     if (jj) setDates({ start: toLocalInput(jj.starts_at), end: toLocalInput(jj.ends_at) });
@@ -39,7 +42,7 @@ export default function JobPage() {
     setQuotes((q.data ?? []) as Quote[]);
   }, [id]);
 
-  useRealtime(["jobs", "job_lines", "reservations"], load, id);
+  useRealtime(["jobs", "job_lines", "reservations", "job_groups"], load, id);
   const actions = useJobActions(id, load, setError);
 
   const run = async (p: PromiseLike<{ error: { message?: string; code?: string } | null }>) => {
@@ -134,7 +137,7 @@ export default function JobPage() {
       </div>
 
       {tab === "liste" && (
-        <LinesTab job={job} lines={lines} reservations={reservations} actions={actions} />
+        <LinesTab job={job} lines={lines} groups={groups} reservations={reservations} actions={actions} />
       )}
 
       {tab === "devis" && (

@@ -19,7 +19,19 @@ type Use = { qty: number; job: { id: string; number: string; name: string; statu
  * Planning de l'article sélectionné : dispo restante par jour + jobs qui l'utilisent.
  * Fenêtre par défaut : du début du job − 3 jours à la fin du job + 3 jours, défilable jour par jour.
  */
-export function ItemTimeline({ job, itemId, itemName, serialized }: { job: Job; itemId: string | null; itemName: string; serialized: boolean }) {
+export function ItemTimeline({
+  job,
+  itemId,
+  itemName,
+  serialized,
+  refreshKey = "",
+}: {
+  job: Job;
+  itemId: string | null;
+  itemName: string;
+  serialized: boolean;
+  refreshKey?: string;
+}) {
   const [shift, setShift] = useState(0);
   const [total, setTotal] = useState(0);
   const [uses, setUses] = useState<Use[]>([]);
@@ -55,7 +67,9 @@ export function ItemTimeline({ job, itemId, itemName, serialized }: { job: Job; 
       else byJob.set(r.job.id, { qty: r.quantity, job: r.job });
     }
     setUses(Array.from(byJob.values()).sort((a, b) => a.job.starts_at.localeCompare(b.job.starts_at)));
-  }, [itemId, serialized, from, to]);
+    // refreshKey : change quand les quantités de l'article changent dans ce job → rechargement immédiat
+    void refreshKey;
+  }, [itemId, serialized, from, to, refreshKey]);
 
   useRealtime(["job_lines", "jobs", "devices", "stock_levels"], load, `tl-${itemId}`);
 

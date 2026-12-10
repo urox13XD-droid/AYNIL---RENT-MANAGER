@@ -1,14 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ItemSearch } from "@/components/ItemSearch";
-import { Badge, Card, Empty, inputCls } from "@/components/ui";
+import { Badge, Card, Empty } from "@/components/ui";
 import { db } from "@/lib/supabase";
 import { lineName, orderLines } from "@/lib/pricing";
 import { usePickedItem, useOnPickAdd } from "@/lib/jobPicker";
 import { useCategoryRank } from "@/lib/useCatalog";
 import { copyLines, readClipboard, type JobActions } from "@/lib/useJobActions";
-import type { Job, JobLine, Reservation } from "@/lib/types";
+import type { Job, JobGroup, JobLine, Reservation } from "@/lib/types";
 import { SerialPanel, type PanelItem } from "./SerialPanel";
 import { OptionsModal, type OptionRow } from "./OptionsModal";
 import { ItemTimeline } from "./ItemTimeline";
@@ -18,19 +17,33 @@ import { PlanningDock } from "./PlanningDock";
 const ROW_ITEM = "bg-[#c9dcf5]";
 const ROW_ACC = "bg-[#e9f1fc]";
 const ROW_SEL = "!bg-[#8db4ea]";
+const ROW_GROUP = "bg-[#1f3b63] text-white";
 
-export function LinesTab({ job, lines, reservations, actions }: { job: Job; lines: JobLine[]; reservations: Reservation[]; actions: JobActions }) {
+export function LinesTab({
+  job,
+  lines,
+  groups,
+  reservations,
+  actions,
+}: {
+  job: Job;
+  lines: JobLine[];
+  groups: JobGroup[];
+  reservations: Reservation[];
+  actions: JobActions;
+}) {
   const [selected, setSelected] = useState<string[]>([]); // lignes sélectionnées (multi)
   const [anchor, setAnchor] = useState<string | null>(null); // dernière ligne cliquée
-  const [group, setGroup] = useState("");
-  const [withAcc, setWithAcc] = useState(true);
+  const [selectedGroup, setSelectedGroup] = useState<string | null>(null); // ligne de groupe sélectionnée
+  const [activeGroup, setActiveGroup] = useState<string | null>(null); // groupe où vont les ajouts
+  const [renaming, setRenaming] = useState<string | null>(null);
+  const qtyTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const [flash, setFlash] = useState<string | null>(null);
   const [proposal, setProposal] = useState<{ title: string; options: OptionRow[] } | null>(null);
   const rank = useCategoryRank();
   const ordered = orderLines(lines, rank);
-  const groups = Array.from(new Set(lines.map((l) => l.group_label).filter(Boolean))) as string[];
   const current = lines.find((l) => l.id === anchor) ?? null;
-  const g = () => group.trim() || null;
+  const g = () => (activeGroup && groups.some((x) => x.id === activeGroup) ? activeGroup : null);
 
   // article cliqué dans l'encart inventaire : on sélectionne sa ligne si elle existe, sinon on affiche ses n° de série
   const picked = usePickedItem();
@@ -57,6 +70,8 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
     setTimeout(() => setFlash(null), 1800);
   };
   const selectOnly = (id: string | null) => {
+    setSelectedGroup(null);
+    if (id) setActiveGroup(lines.find((l) => l.id === id)?.group_id ?? null);
     setAnchor(id);
     setSelected(id ? [id] : []);
     if (id) setPickedItem(null);
@@ -79,7 +94,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
   }
 
   async function addItem(itemId: string, qty: number) {
-    const id = await actions.add(itemId, qty, g(), withAcc);
+    const id = await actions.add(itemId, qty, g());
     if (id) {
       selectOnly(id);
       void propose(itemId, qty);
@@ -96,10 +111,20 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
   async function doPaste() {
     const rows = readClipboard();
     if (!rows.length) return say("Rien à coller");
-    await actions.paste(rows);
+    await actions.paste(rows, g());
     say(`${rows.length} ligne${rows.length > 1 ? "s" : ""} collée${rows.length > 1 ? "s" : ""}`);
   }
   async function doDelete() {
+    if (selectedGroup && !selected.length) {
+      const grp = groups.find((x) => x.id === selectedGroup);
+      const n = lines.filter((l) => l.group_id === selectedGroup && !l.parent_line_id).length;
+      if (grp && confirm(`Supprimer le groupe « ${grp.name} »${n ? ` et ses ${n} article${n > 1 ? "s" : ""}` : ""} ?`)) {
+        await actions.removeGroup(grp.id);
+        setSelectedGroup(null);
+        setActiveGroup(null);
+      }
+      return;
+    }
     const sel = selectedLines();
     if (!sel.length) return;
     const out = sel.some((l) => reservations.some((r) => r.job_line_id === l.id && r.state === "out"));
@@ -107,6 +132,24 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
     await actions.remove(sel.map((l) => l.id));
     selectOnly(null);
   }
+  async function doAddGroup() {
+    const id = await actions.addGroup();
+    if (id) {
+      setSelected([]);
+      setAnchor(null);
+      setSelectedGroup(id);
+      setActiveGroup(id);
+      setRenaming(id);
+    }
+  }
+  function selectGroup(id: string) {
+    setSelected([]);
+    setAnchor(null);
+    setPickedItem(null);
+    setSelectedGroup(id);
+    setActiveGroup(id);
+  }
+
   async function doAddCustom() {
     // sous la ligne sélectionnée ; si c'est un associé, sous son article (après tous ses associés)
     const after = current ? (current.parent_line_id ? (lines.find((l) => l.id === current.parent_line_id) ?? null) : current) : null;
@@ -152,8 +195,20 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
       setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
       setAnchor(id);
     } else selectOnly(id);
+    setSelectedGroup(null);
+    setActiveGroup(lines.find((l) => l.id === id)?.group_id ?? null);
     setPickedItem(null);
   }
+
+  // rangées affichées : lignes sans groupe, puis chaque groupe (même vide) suivi de ses lignes
+  type RowT = { kind: "group"; group: JobGroup } | { kind: "line"; line: JobLine };
+  const rows: RowT[] = [
+    ...ordered.filter((l) => !l.group_id || !groups.some((x) => x.id === l.group_id)).map((line) => ({ kind: "line" as const, line })),
+    ...groups.flatMap((grp) => [
+      { kind: "group" as const, group: grp },
+      ...ordered.filter((l) => l.group_id === grp.id).map((line) => ({ kind: "line" as const, line })),
+    ]),
+  ];
 
   const loadedFor = (l: JobLine) => reservations.filter((r) => r.job_line_id === l.id && r.state !== "cancelled");
   const cell = "w-full rounded border border-transparent bg-transparent px-1 hover:border-black/30 focus:border-black focus:bg-white";
@@ -162,7 +217,8 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
     { label: "⧉", title: "Copier (Ctrl+C)", on: doCopy, disabled: !selected.length },
     { label: "📋", title: "Coller (Ctrl+V)", on: () => void doPaste() },
     { label: "+", title: "Ajouter une ligne libre (hors inventaire)", on: () => void doAddCustom() },
-    { label: "🗑", title: "Supprimer (Suppr)", on: () => void doDelete(), disabled: !selected.length },
+    { label: "G+", title: "Ajouter un groupe", on: () => void doAddGroup() },
+    { label: "🗑", title: "Supprimer (Suppr)", on: () => void doDelete(), disabled: !selected.length && !selectedGroup },
     { label: "↶", title: "Annuler (Ctrl+Z)", on: () => void actions.undo(), disabled: !actions.canUndo },
   ];
 
@@ -177,7 +233,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
               title={t.title}
               onClick={t.on}
               disabled={t.disabled}
-              className="flex h-10 w-10 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-lg font-black shadow-comic-sm transition hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-black"
+              className="flex h-10 w-10 items-center justify-center rounded-lg border-[2.5px] border-black bg-white text-base font-black shadow-comic-sm transition hover:bg-black hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-black"
             >
               {t.label}
             </button>
@@ -186,28 +242,15 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
 
         {/* liste */}
         <Card className="min-w-0">
-          <div className="mb-3 grid grid-cols-[1fr_200px_auto] items-center gap-2">
-            <ItemSearch onPick={(h) => void addItem(h.id, 1)} />
-            <input className={inputCls} list="groups" placeholder="Groupe (CAMÉRA A…)" value={group} onChange={(e) => setGroup(e.target.value)} />
-            <label className="flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold">
-              <input type="checkbox" checked={withAcc} onChange={(e) => setWithAcc(e.target.checked)} /> + associés
-            </label>
-            <datalist id="groups">
-              {groups.map((x) => (
-                <option key={x} value={x} />
-              ))}
-            </datalist>
-          </div>
           {flash && <div className="mb-2 rounded-md bg-black px-2 py-1 text-xs font-bold text-white">{flash}</div>}
 
-          {ordered.length === 0 ? (
+          {rows.length === 0 ? (
             <Empty>Liste vide</Empty>
           ) : (
             <div className="overflow-x-auto">
               <table className="grid-table compact w-full select-none">
                 <thead>
                   <tr>
-                    <th className="w-24">Groupe</th>
                     <th className="w-12">Qté</th>
                     <th className="w-12">Chargé</th>
                     <th className="min-w-[320px]">Article</th>
@@ -218,7 +261,63 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
                   </tr>
                 </thead>
                 <tbody>
-                  {ordered.map((l) => {
+                  {rows.map((row) => {
+                    if (row.kind === "group") {
+                      const grp = row.group;
+                      const n = lines.filter((l) => l.group_id === grp.id && !l.parent_line_id).length;
+                      const sel = selectedGroup === grp.id;
+                      return (
+                        <tr
+                          key={`g-${grp.id}`}
+                          onMouseDown={(e) => !(e.target as HTMLElement).closest("input") && selectGroup(grp.id)}
+                          onDoubleClick={() => setRenaming(grp.id)}
+                          className={`${ROW_GROUP} ${sel ? "outline outline-[3px] outline-[#8db4ea]" : ""}`}
+                        >
+                          <td colSpan={5} className="py-1 font-display text-[14px] uppercase tracking-wide">
+                            {renaming === grp.id ? (
+                              <input
+                                autoFocus
+                                className="w-72 rounded border border-white bg-white px-1 text-black"
+                                defaultValue={grp.name}
+                                onFocus={(e) => e.target.select()}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                                  if (e.key === "Escape") setRenaming(null);
+                                }}
+                                onBlur={(e) => {
+                                  setRenaming(null);
+                                  const v = e.target.value.trim();
+                                  if (v && v !== grp.name) void actions.updateGroup(grp.id, { name: v });
+                                }}
+                              />
+                            ) : (
+                              <span title="Double-clic pour renommer">
+                                {grp.name} <span className="font-sans text-[10px] font-bold opacity-60">{n}</span>
+                              </span>
+                            )}
+                          </td>
+                          <td className="text-right text-[10px] uppercase opacity-70">Remise groupe</td>
+                          <td>
+                            <input
+                              type="number"
+                              min={0}
+                              max={100}
+                              className={`${cell} text-right text-black`}
+                              style={{ background: "white" }}
+                              defaultValue={Number(grp.discount_pct) || ""}
+                              placeholder="0"
+                              key={`${grp.id}-d-${grp.discount_pct}`}
+                              onBlur={(e) => {
+                                const v = Math.min(100, Math.max(0, Number(e.target.value) || 0));
+                                if (v !== Number(grp.discount_pct)) void actions.updateGroup(grp.id, { discount_pct: v });
+                              }}
+                            />
+                          </td>
+                          <td />
+                        </tr>
+                      );
+                    }
+                    const l = row.line;
                     const acc = !!l.parent_line_id;
                     const loaded = loadedFor(l);
                     const sel = selected.includes(l.id);
@@ -231,30 +330,30 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
                         }}
                         className={`cursor-default ${acc ? `${ROW_ACC} text-[11.5px]` : `${ROW_ITEM} text-[12.5px] font-semibold`} ${sel ? ROW_SEL : ""}`}
                       >
-                        <td className="text-[11px] font-normal">
-                          {acc ? (
-                            <span className="pl-1 text-black/50">Associé</span>
-                          ) : (
-                            <input
-                              list="groups"
-                              className={cell}
-                              defaultValue={l.group_label ?? ""}
-                              key={`${l.id}-g-${l.group_label}`}
-                              onBlur={(e) => e.target.value !== (l.group_label ?? "") && void actions.update(l.id, { group_label: e.target.value || null })}
-                            />
-                          )}
-                        </td>
                         <td>
                           <input
                             type="number"
                             min={1}
-                            className={`${cell} w-12`}
+                            className={`${cell} w-12 text-center`}
                             defaultValue={l.quantity}
                             key={`${l.id}-q-${l.quantity}`}
                             onFocus={() => selectOnly(l.id)}
-                            onBlur={(e) => {
+                            onChange={(e) => {
+                              // enregistré dès que la saisie s'arrête (planning à jour sans changer de ligne)
                               const v = Math.max(1, Number(e.target.value) || 1);
-                              if (v !== l.quantity) void actions.update(l.id, { quantity: v });
+                              clearTimeout(qtyTimers.current[l.id]);
+                              qtyTimers.current[l.id] = setTimeout(() => v !== l.quantity && void actions.update(l.id, { quantity: v }), 450);
+                            }}
+                            onKeyDown={(e) => {
+                              // flèches haut / bas : +1 / −1
+                              if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
+                              e.preventDefault();
+                              const el = e.currentTarget;
+                              el.value = String(Math.max(1, (Number(el.value) || 1) + (e.key === "ArrowUp" ? 1 : -1)));
+                              el.dispatchEvent(new Event("input", { bubbles: true }));
+                              const v = Number(el.value);
+                              clearTimeout(qtyTimers.current[l.id]);
+                              qtyTimers.current[l.id] = setTimeout(() => v !== l.quantity && void actions.update(l.id, { quantity: v }), 450);
                             }}
                           />
                         </td>
@@ -331,7 +430,9 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
               </table>
             </div>
           )}
-          <div className="mt-2 text-[10px] text-black/40">Clic, Maj+clic, Ctrl/Cmd+clic pour sélectionner · Ctrl+C / Ctrl+V / Ctrl+Z · Suppr</div>
+          <div className="mt-2 text-[10px] text-black/40">
+            {activeGroup && groups.find((x) => x.id === activeGroup) ? `Ajouts dans : ${groups.find((x) => x.id === activeGroup)!.name}` : "Ajouts hors groupe"}
+          </div>
         </Card>
 
         {/* n° de série */}
@@ -344,7 +445,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
             onReserve={async (deviceId) => {
               if (!panelItem) return;
               const isNew = !current;
-              const lineId = await actions.reserve(current?.id ?? null, panelItem.id, deviceId, g(), withAcc);
+              const lineId = await actions.reserve(current?.id ?? null, panelItem.id, deviceId, g());
               if (lineId) {
                 selectOnly(lineId);
                 if (isNew) void propose(panelItem.id, 1);
@@ -358,7 +459,16 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
 
       {/* planning de l'article sélectionné : ancré en bas de l'écran, redimensionnable */}
       <PlanningDock>
-        <ItemTimeline job={job} itemId={panelItem?.id ?? null} itemName={panelItem?.name ?? ""} serialized={!!panelItem?.serialized} />
+        <ItemTimeline
+          job={job}
+          itemId={panelItem?.id ?? null}
+          itemName={panelItem?.name ?? ""}
+          serialized={!!panelItem?.serialized}
+          refreshKey={lines
+            .filter((l) => l.item_id === panelItem?.id)
+            .map((l) => l.quantity)
+            .join(",")}
+        />
       </PlanningDock>
 
       {proposal && (
@@ -368,7 +478,7 @@ export function LinesTab({ job, lines, reservations, actions }: { job: Job; line
           onClose={() => setProposal(null)}
           onConfirm={async (rows) => {
             setProposal(null);
-            await actions.addMany(rows, g(), withAcc);
+            await actions.addMany(rows, g());
           }}
         />
       )}

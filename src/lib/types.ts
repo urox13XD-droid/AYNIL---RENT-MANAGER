@@ -56,12 +56,16 @@ export type Job = {
   projects?: { name: string; number: string; clients?: { name: string } | null } | null;
 };
 
+export type JobGroup = { id: string; job_id: string; name: string; discount_pct: number; sort_order: number; created_at: string };
+
 export type JobLine = {
   id: string;
   job_id: string;
   item_id: string | null; // null = ligne libre (texte tapé, hors inventaire)
   custom_name: string | null;
   anchor_line_id?: string | null; // ligne libre : affichée juste sous cette ligne
+  group_id?: string | null;
+  group?: Pick<JobGroup, "name" | "discount_pct" | "sort_order" | "created_at"> | null;
   parent_line_id: string | null;
   quantity: number;
   group_label: string | null;

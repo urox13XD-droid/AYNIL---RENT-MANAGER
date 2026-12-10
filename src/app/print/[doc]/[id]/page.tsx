@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { COMPANY_NAME, db } from "@/lib/supabase";
-import { computeQuote, groupStarts, lineName, orderLines } from "@/lib/pricing";
+import { computeQuote, groupName, groupStarts, lineName, orderLines } from "@/lib/pricing";
 import { useCategoryRank } from "@/lib/useCatalog";
 import { eur, fmtDate, fmtDateTime } from "@/lib/format";
 import type { Job, JobLine, Quote, Reservation } from "@/lib/types";
@@ -32,7 +32,7 @@ export default function PrintPage() {
       }
       const [j, l, r] = await Promise.all([
         db().from("jobs").select("*, projects(name, number, clients(name, address, contact))").eq("id", jobId).single(),
-        db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id)").eq("job_id", jobId),
+        db().from("job_lines").select("*, items(name, daily_rate, serialized, ref, category_id), group:job_groups(name, discount_pct, sort_order, created_at)").eq("job_id", jobId),
         db().from("reservations").select("*, devices(serial_number, item_id)").eq("job_id", jobId).neq("state", "cancelled"),
       ]);
       setJob(j.data as FullJob);
@@ -116,7 +116,7 @@ export default function PrintPage() {
               header ? (
                 <tr key={`g-${l.id}`}>
                   <td colSpan={6} className="pt-3 font-display text-sm uppercase">
-                    {l.group_label}
+                    {groupName(l)}
                   </td>
                 </tr>
               ) : null,

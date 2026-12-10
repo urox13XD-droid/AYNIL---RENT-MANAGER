@@ -26,7 +26,10 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 export function computeQuote(lines: JobLine[], q: Quote): QuoteTotals {
   const priced: PricedLine[] = lines.map((l) => {
     const unit = Number(l.unit_price ?? l.items?.daily_rate ?? 0);
-    const total = l.is_free ? 0 : round2(unit * l.quantity * Number(q.billable_days) * (1 - Number(l.discount_pct) / 100));
+    const groupDiscount = Number(l.group?.discount_pct ?? 0);
+    const total = l.is_free
+      ? 0
+      : round2(unit * l.quantity * Number(q.billable_days) * (1 - Number(l.discount_pct) / 100) * (1 - groupDiscount / 100));
     return { ...l, unit, total, isAccessory: !!l.parent_line_id };
   });
   const subtotal = round2(priced.reduce((s, l) => s + l.total, 0));
@@ -48,11 +51,13 @@ export function groupStarts(ordered: JobLine[]): Set<string> {
   let last: string | null | undefined;
   for (const l of ordered) {
     if (l.parent_line_id) continue;
-    if (l.group_label && l.group_label !== last) starts.add(l.id);
-    last = l.group_label;
+    const g = l.group_id ?? null;
+    if (g && g !== last) starts.add(l.id);
+    last = g;
   }
   return starts;
 }
+export const groupName = (l: JobLine) => l.group?.name ?? l.group_label ?? "";
 
 /**
  * ordonne les lignes : par groupe, puis par importance de catégorie (caméras, optiques, F.I.Z.…), puis par nom ;
@@ -66,7 +71,9 @@ export function orderLines<T extends JobLine>(lines: T[], rank?: Map<string | nu
     .filter((l) => !l.parent_line_id && !anchored(l))
     .sort(
       (a, b) =>
-        (a.group_label ?? "").localeCompare(b.group_label ?? "") ||
+        (a.group_id ? 1 : 0) - (b.group_id ? 1 : 0) ||
+        (a.group?.sort_order ?? 0) - (b.group?.sort_order ?? 0) ||
+        (a.group?.created_at ?? "").localeCompare(b.group?.created_at ?? "") ||
         r(a) - r(b) ||
         lineName(a).localeCompare(lineName(b)),
     );

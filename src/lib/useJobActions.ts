@@ -9,7 +9,6 @@ export type ClipRow = {
   item_id: string | null;
   custom_name: string | null;
   quantity: number;
-  group_label: string | null;
   unit_price: number | null;
   discount_pct: number;
   comment: string | null;
@@ -25,7 +24,6 @@ export function copyLines(selected: JobLine[]): number {
       item_id: l.item_id,
       custom_name: l.custom_name,
       quantity: l.quantity,
-      group_label: l.group_label,
       unit_price: l.unit_price,
       discount_pct: Number(l.discount_pct) || 0,
       comment: l.comment,
@@ -42,7 +40,7 @@ export function readClipboard(): ClipRow[] {
 }
 
 type Res = { error: { message?: string; code?: string } | null };
-type Snapshot = { lines: unknown[]; res: unknown[] };
+type Snapshot = { lines: unknown[]; res: unknown[]; groups: unknown[] };
 
 /**
  * Toutes les modifications de la liste d'un job.
@@ -53,11 +51,12 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
   const [undoCount, setUndoCount] = useState(0);
 
   async function snapshot() {
-    const [l, r] = await Promise.all([
+    const [l, r, g] = await Promise.all([
       db().from("job_lines").select("*").eq("job_id", jobId),
       db().from("reservations").select("*").eq("job_id", jobId),
+      db().from("job_groups").select("*").eq("job_id", jobId),
     ]);
-    stack.current.push({ lines: l.data ?? [], res: r.data ?? [] });
+    stack.current.push({ lines: l.data ?? [], res: r.data ?? [], groups: g.data ?? [] });
     if (stack.current.length > 20) stack.current.shift();
     setUndoCount(stack.current.length);
   }
@@ -76,14 +75,14 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
     return !r.error;
   };
 
-  async function rawAdd(itemId: string, qty: number, group: string | null, withAcc: boolean, withLinks: boolean) {
+  async function rawAdd(itemId: string, qty: number, groupId: string | null, withAcc: boolean, withLinks: boolean) {
     const { data, error } = await db().rpc("add_item_to_job", {
       p_job: jobId,
       p_item: itemId,
       p_qty: qty,
-      p_group: group,
       p_with_accessories: withAcc,
       p_with_links: withLinks,
+      p_group_id: groupId,
     });
     check({ error });
     return (data as string) ?? null;
@@ -92,15 +91,36 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
   return {
     canUndo: undoCount > 0,
 
-    add: (itemId: string, qty: number, group: string | null, withAcc: boolean) => step(() => rawAdd(itemId, qty, group, withAcc, true)),
+    add: (itemId: string, qty: number, groupId: string | null) => step(() => rawAdd(itemId, qty, groupId, true, true)),
 
-    addMany: (rows: { item_id: string; quantity: number }[], group: string | null, withAcc: boolean) =>
+    addMany: (rows: { item_id: string; quantity: number }[], groupId: string | null) =>
       step(async () => {
-        for (const r of rows) await rawAdd(r.item_id, r.quantity, group, withAcc, true);
+        for (const r of rows) await rawAdd(r.item_id, r.quantity, groupId, true, true);
+      }),
+
+    addGroup: () =>
+      step(async () => {
+        const { data: last } = await db().from("job_groups").select("sort_order").eq("job_id", jobId).order("sort_order", { ascending: false }).limit(1);
+        const { data, error } = await db()
+          .from("job_groups")
+          .insert({ job_id: jobId, name: "Nouveau groupe", sort_order: (last?.[0]?.sort_order ?? 0) + 10 })
+          .select("id")
+          .single();
+        check({ error });
+        return (data?.id as string) ?? null;
+      }),
+
+    updateGroup: (groupId: string, patch: { name?: string; discount_pct?: number }) =>
+      step(async () => check(await db().from("job_groups").update(patch).eq("id", groupId))),
+
+    // supprime le groupe et toutes ses lignes
+    removeGroup: (groupId: string) =>
+      step(async () => {
+        if (check(await db().from("job_lines").delete().eq("group_id", groupId))) check(await db().from("job_groups").delete().eq("id", groupId));
       }),
 
     // ligne libre, placée sous la ligne "after" (et ses associés) si elle est donnée
-    addCustom: (group: string | null, after: JobLine | null) =>
+    addCustom: (groupId: string | null, after: JobLine | null) =>
       step(async () => {
         const { data, error } = await db()
           .from("job_lines")
@@ -108,7 +128,7 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
             job_id: jobId,
             custom_name: "Nouvelle ligne",
             quantity: 1,
-            group_label: after ? after.group_label : group,
+            group_id: after ? (after.group_id ?? null) : groupId,
             anchor_line_id: after?.id ?? null,
             sort_order: 9999,
           })
@@ -122,9 +142,9 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
 
     remove: (lineIds: string[]) => step(async () => check(await db().from("job_lines").delete().in("id", lineIds))),
 
-    reserve: (lineId: string | null, itemId: string, deviceId: string, group: string | null, withAcc: boolean) =>
+    reserve: (lineId: string | null, itemId: string, deviceId: string, groupId: string | null) =>
       step(async () => {
-        const lid = lineId ?? (await rawAdd(itemId, 1, group, withAcc, true));
+        const lid = lineId ?? (await rawAdd(itemId, 1, groupId, true, true));
         if (!lid) return null;
         if (!check(await db().from("reservations").insert({ job_id: jobId, job_line_id: lid, device_id: deviceId }))) return lid;
         // un n° de série de plus que la quantité prévue : la quantité suit
@@ -138,11 +158,11 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
 
     release: (resId: string) => step(async () => check(await db().from("reservations").delete().eq("id", resId))),
 
-    paste: (rows: ClipRow[]) =>
+    paste: (rows: ClipRow[], groupId: string | null) =>
       step(async () => {
         for (const r of rows) {
           if (r.item_id) {
-            const lid = await rawAdd(r.item_id, r.quantity, r.group_label, true, false);
+            const lid = await rawAdd(r.item_id, r.quantity, groupId, true, false);
             if (lid && (r.unit_price !== null || r.discount_pct || r.comment))
               await db().from("job_lines").update({ unit_price: r.unit_price, discount_pct: r.discount_pct, comment: r.comment }).eq("id", lid);
           } else {
@@ -151,7 +171,7 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
                 job_id: jobId,
                 custom_name: r.custom_name ?? "Ligne",
                 quantity: r.quantity,
-                group_label: r.group_label,
+                group_id: groupId,
                 unit_price: r.unit_price,
                 discount_pct: r.discount_pct,
                 comment: r.comment,
@@ -167,7 +187,7 @@ export function useJobActions(jobId: string, load: () => Promise<void>, setError
       setUndoCount(stack.current.length);
       if (!snap) return;
       setError(null);
-      const { error } = await db().rpc("restore_job_lines", { p_job: jobId, p_lines: snap.lines, p_res: snap.res });
+      const { error } = await db().rpc("restore_job_lines", { p_job: jobId, p_lines: snap.lines, p_res: snap.res, p_groups: snap.groups });
       if (error) setError(humanError(error));
       await load();
     },
