@@ -27,23 +27,23 @@ export function daysBetween(fromIso: string, toIso: string): number {
 
 // pastels AYNIL (mêmes teintes que Check List)
 export const JOB_STATUS: Record<JobStatus, { label: string; color: string }> = {
-  draft: { label: "Brouillon", color: "#ececec" },
+  draft: { label: "Draft", color: "#ececec" },
   option: { label: "Option", color: "#f8e6a0" },
-  confirmed: { label: "Confirmé", color: "#c6edfb" },
-  out: { label: "Dehors", color: "#baf3db" },
-  returned: { label: "Rentré", color: "#dfd8fd" },
-  closed: { label: "Clôturé", color: "#d9d9d9" },
-  cancelled: { label: "Annulé", color: "#ffd5d2" },
+  confirmed: { label: "Confirmed", color: "#c6edfb" },
+  out: { label: "Out", color: "#baf3db" },
+  returned: { label: "Returned", color: "#dfd8fd" },
+  closed: { label: "Closed", color: "#d9d9d9" },
+  cancelled: { label: "Cancelled", color: "#ffd5d2" },
 };
 
 export const DEVICE_STATUS: Record<DeviceStatus | "out" | "in_stock", { label: string; color: string }> = {
   ok: { label: "OK", color: "#baf3db" },
-  in_stock: { label: "Au stock", color: "#baf3db" },
-  out: { label: "Dehors", color: "#fedec8" },
+  in_stock: { label: "In stock", color: "#baf3db" },
+  out: { label: "Out", color: "#fedec8" },
   maintenance: { label: "Maintenance", color: "#f8e6a0" },
   hs: { label: "HS", color: "#ffd5d2" },
-  lost: { label: "Perdu", color: "#ffd5d2" },
-  sold: { label: "Vendu", color: "#d9d9d9" },
+  lost: { label: "Lost", color: "#ffd5d2" },
+  sold: { label: "Sold", color: "#d9d9d9" },
 };
 
 /** libellé "CATÉGORIE › SOUS-CATÉGORIE" */

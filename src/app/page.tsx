@@ -34,11 +34,11 @@ export default function Dashboard() {
 
   return (
     <div>
-      <PageTitle sub="Les 7 prochains jours">Accueil</PageTitle>
+      <PageTitle sub="Next 7 days">Home</PageTitle>
       <div className="grid gap-5 lg:grid-cols-3">
-        <JobList title="Départs" jobs={departures} dateField="starts_at" />
-        <JobList title="Retours" jobs={returns} dateField="ends_at" />
-        <JobList title="Dehors en ce moment" jobs={outNow} dateField="ends_at" />
+        <JobList title="Departures" jobs={departures} dateField="starts_at" />
+        <JobList title="Returns" jobs={returns} dateField="ends_at" />
+        <JobList title="Out now" jobs={outNow} dateField="ends_at" />
       </div>
     </div>
   );
@@ -48,7 +48,7 @@ function JobList({ title, jobs, dateField }: { title: string; jobs: Job[]; dateF
   return (
     <Card title={`${title} (${jobs.length})`}>
       {jobs.length === 0 ? (
-        <Empty>Rien</Empty>
+        <Empty>None</Empty>
       ) : (
         <ul className="flex flex-col gap-2">
           {jobs.map((j) => (
