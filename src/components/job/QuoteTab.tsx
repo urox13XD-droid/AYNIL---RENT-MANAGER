@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button, Card, Empty, Field, inputCls } from "@/components/ui";
-import { computeQuote, orderLines } from "@/lib/pricing";
+import { computeQuote, lineName, orderLines } from "@/lib/pricing";
 import { eur } from "@/lib/format";
 import { useCategoryRank } from "@/lib/useCatalog";
 import type { JobLine, Quote } from "@/lib/types";
@@ -92,7 +92,7 @@ export function QuoteTab({
           <tbody>
             {totals.lines.map((l) => (
               <tr key={l.id} className={l.isAccessory ? "text-[12px] text-black/60" : "font-semibold"}>
-                <td className={l.isAccessory ? "pl-6" : ""}>{l.items?.name}</td>
+                <td className={l.isAccessory ? "pl-6" : ""}>{lineName(l)}</td>
                 <td className="text-right">{l.quantity}</td>
                 <td className="text-right">
                   <input

@@ -9,6 +9,7 @@ import { jobPicker, usePickedItem } from "@/lib/jobPicker";
 /** encart inventaire complet à gauche de la liste : recherche par mots clés, catégories par ordre d'importance */
 export function InventoryBrowser() {
   const picked = usePickedItem();
+  const [qty, setQty] = useState(1);
   const catalog = useCatalog();
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<Set<string>>(new Set());
@@ -32,7 +33,17 @@ export function InventoryBrowser() {
 
   return (
     <div className="flex h-full flex-col">
-      <input className={inputCls} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+      <div className="flex gap-1.5">
+        <input
+          className={`${inputCls} w-14 shrink-0 px-1.5 text-center`}
+          type="number"
+          min={1}
+          value={qty}
+          title="Quantité à ajouter"
+          onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+        />
+        <input className={inputCls} placeholder="Rechercher…" value={q} onChange={(e) => setQ(e.target.value)} />
+      </div>
       <div className="mt-1 text-[10px] font-bold uppercase tracking-wide text-black/50">{catalog ? `${total} articles` : "Chargement…"}</div>
       <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
         {groups.map((g) => {
@@ -59,8 +70,8 @@ export function InventoryBrowser() {
                   <button
                     key={i.id}
                     onClick={() => jobPicker.select(i)}
-                    onDoubleClick={() => jobPicker.add(i)}
-                    title={`${i.name} · double-clic pour ajouter`}
+                    onDoubleClick={() => jobPicker.add(i, qty)}
+                    title={i.name}
                     className={`flex w-full items-center justify-between gap-2 px-2 py-0.5 pl-5 text-left text-xs ${
                       picked?.id === i.id ? "bg-black text-white" : "hover:bg-black/10"
                     }`}
@@ -73,6 +84,13 @@ export function InventoryBrowser() {
           );
         })}
       </div>
+      <button
+        disabled={!picked}
+        onClick={() => picked && jobPicker.add(picked, qty)}
+        className="mt-2 rounded-lg border-[2.5px] border-black bg-black py-1 text-xs font-bold uppercase tracking-wide text-white shadow-comic-sm hover:bg-white hover:text-black disabled:opacity-30"
+      >
+        Ajouter{picked ? ` ${qty} ×` : ""}
+      </button>
     </div>
   );
 }

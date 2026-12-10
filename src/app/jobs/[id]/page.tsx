@@ -9,6 +9,7 @@ import { Badge, Button, Card, ErrorBox, Field, inputCls } from "@/components/ui"
 import { db, humanError } from "@/lib/supabase";
 import { daysBetween, fromLocalInput, JOB_STATUS, toLocalInput } from "@/lib/format";
 import { useRealtime } from "@/lib/useRealtime";
+import { useJobActions } from "@/lib/useJobActions";
 import type { Job, JobLine, JobStatus, Quote, Reservation } from "@/lib/types";
 
 type Tab = "liste" | "devis" | "documents";
@@ -39,6 +40,7 @@ export default function JobPage() {
   }, [id]);
 
   useRealtime(["jobs", "job_lines", "reservations"], load, id);
+  const actions = useJobActions(id, load, setError);
 
   const run = async (p: PromiseLike<{ error: { message?: string; code?: string } | null }>) => {
     setError(null);
@@ -132,51 +134,7 @@ export default function JobPage() {
       </div>
 
       {tab === "liste" && (
-        <LinesTab
-          job={job}
-          lines={lines}
-          reservations={reservations}
-          onAdd={async (itemId, qty, group, withAcc) => {
-            setError(null);
-            const { data, error } = await db().rpc("add_item_to_job", {
-              p_job: id,
-              p_item: itemId,
-              p_qty: qty,
-              p_group: group,
-              p_with_accessories: withAcc,
-            });
-            if (error) setError(humanError(error));
-            await load();
-            return (data as string) ?? null;
-          }}
-          onUpdateLine={(lid, patch) => run(db().from("job_lines").update(patch).eq("id", lid))}
-          onDeleteLine={(lid) => run(db().from("job_lines").delete().eq("id", lid))}
-          onReserve={async (lineId, itemId, deviceId, group, withAcc) => {
-            setError(null);
-            let lid = lineId;
-            if (!lid) {
-              const { data, error } = await db().rpc("add_item_to_job", { p_job: id, p_item: itemId, p_qty: 1, p_group: group, p_with_accessories: withAcc });
-              if (error) {
-                setError(humanError(error));
-                return null;
-              }
-              lid = data as string;
-            }
-            const { error } = await db().from("reservations").insert({ job_id: id, job_line_id: lid, device_id: deviceId });
-            if (error) setError(humanError(error));
-            else {
-              // un n° de plus que la quantité prévue → la quantité suit
-              const [{ count }, { data: line }] = await Promise.all([
-                db().from("reservations").select("id", { count: "exact", head: true }).eq("job_line_id", lid).neq("state", "cancelled"),
-                db().from("job_lines").select("quantity").eq("id", lid).single(),
-              ]);
-              if (count && line && count > line.quantity) await db().from("job_lines").update({ quantity: count }).eq("id", lid);
-            }
-            await load();
-            return lid;
-          }}
-          onRelease={(rid) => run(db().from("reservations").delete().eq("id", rid))}
-        />
+        <LinesTab job={job} lines={lines} reservations={reservations} actions={actions} />
       )}
 
       {tab === "devis" && (

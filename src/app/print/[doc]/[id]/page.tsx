@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { COMPANY_NAME, db } from "@/lib/supabase";
-import { computeQuote, groupStarts, orderLines } from "@/lib/pricing";
+import { computeQuote, groupStarts, lineName, orderLines } from "@/lib/pricing";
 import { useCategoryRank } from "@/lib/useCatalog";
 import { eur, fmtDate, fmtDateTime } from "@/lib/format";
 import type { Job, JobLine, Quote, Reservation } from "@/lib/types";
@@ -120,9 +120,9 @@ export default function PrintPage() {
                   </td>
                 </tr>
               ) : null,
-              <tr key={l.id} className={`border-b border-black/10 ${l.parent_line_id ? "text-[11px] text-black/70" : "font-semibold"}`}>
+              <tr key={l.id} className={`border-b border-black/10 ${l.parent_line_id ? "text-[10.5px] font-normal" : "text-[13px] font-bold"}`}>
                 <td className="py-0.5">{l.quantity}</td>
-                <td className={`py-0.5 ${l.parent_line_id ? "pl-4" : ""}`}>{l.items?.name}</td>
+                <td className={`py-0.5 ${l.parent_line_id ? "pl-4" : ""}`}>{lineName(l)}</td>
                 {doc !== "devis" && <td className="py-0.5 font-normal">{serials(l)}</td>}
                 {doc === "devis" && quote?.show_unit_price && <td className="py-0.5 text-right">{p && !l.is_free ? eur(p.unit) : ""}</td>}
                 {doc === "devis" && <td className="py-0.5 text-right">{p ? (l.is_free ? "inclus" : eur(p.total)) : ""}</td>}

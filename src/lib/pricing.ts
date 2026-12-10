@@ -39,6 +39,9 @@ export function computeQuote(lines: JobLine[], q: Quote): QuoteTotals {
   return { lines: priced, subtotal, discount, afterDiscount, insurance, totalHT, vat, totalTTC: round2(totalHT + vat), isFixed };
 }
 
+/** nom affiché d'une ligne (article d'inventaire ou ligne libre) */
+export const lineName = (l: JobLine) => l.items?.name ?? l.custom_name ?? "";
+
 /** ids des lignes parentes qui ouvrent un nouveau groupe (pour afficher l'intitulé du groupe) */
 export function groupStarts(ordered: JobLine[]): Set<string> {
   const starts = new Set<string>();
@@ -63,7 +66,7 @@ export function orderLines<T extends JobLine>(lines: T[], rank?: Map<string | nu
       (a, b) =>
         (a.group_label ?? "").localeCompare(b.group_label ?? "") ||
         r(a) - r(b) ||
-        (a.items?.name ?? "").localeCompare(b.items?.name ?? ""),
+        lineName(a).localeCompare(lineName(b)),
     );
   const out: T[] = [];
   for (const p of parents) {

@@ -33,8 +33,8 @@ export function SerialPanel({
 }) {
   const [rows, setRows] = useState<DeviceAvailability[]>([]);
   const [qtyAvail, setQtyAvail] = useState<number | null>(null);
-  const [thisSite, setThisSite] = useState(true);
-  const [onlyFree, setOnlyFree] = useState(true);
+  const [thisSite, setThisSite] = useState(false); // « Même site que le job »
+  const [onlyFree, setOnlyFree] = useState(true); // « Masquer les n° utilisés »
 
   const load = useCallback(async () => {
     if (!item) return;
@@ -61,13 +61,11 @@ export function SerialPanel({
   const filters = (
     <div className="flex flex-col gap-1 border-y border-black/15 py-2 text-xs font-semibold">
       <label className="flex items-center gap-1.5">
-        <input type="checkbox" checked={thisSite} onChange={(e) => setThisSite(e.target.checked)} /> Ce site uniquement
+        <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Masquer les n° utilisés
       </label>
-      {item.serialized && (
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} /> Dispo uniquement
-        </label>
-      )}
+      <label className="flex items-center gap-1.5">
+        <input type="checkbox" checked={thisSite} onChange={(e) => setThisSite(e.target.checked)} /> Même site que le job
+      </label>
     </div>
   );
 

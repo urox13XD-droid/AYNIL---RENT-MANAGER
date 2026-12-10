@@ -1,0 +1,142 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
+import { db } from "@/lib/supabase";
+import { JOB_STATUS } from "@/lib/format";
+import { useRealtime } from "@/lib/useRealtime";
+import type { Job, JobStatus } from "@/lib/types";
+
+const DAY = 86_400_000;
+const startOfDay = (t: number) => {
+  const d = new Date(t);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+};
+
+type Use = { qty: number; job: { id: string; number: string; name: string; status: JobStatus; starts_at: string; ends_at: string; projects: { name: string } | null } };
+
+/**
+ * Planning de l'article sélectionné : dispo restante par jour + jobs qui l'utilisent.
+ * Fenêtre par défaut : du début du job − 3 jours à la fin du job + 3 jours, défilable jour par jour.
+ */
+export function ItemTimeline({ job, itemId, itemName, serialized }: { job: Job; itemId: string | null; itemName: string; serialized: boolean }) {
+  const [shift, setShift] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [uses, setUses] = useState<Use[]>([]);
+
+  const from = startOfDay(new Date(job.starts_at).getTime()) - 3 * DAY + shift * DAY;
+  const to = Math.max(startOfDay(new Date(job.ends_at).getTime()) + 4 * DAY + shift * DAY, from + 7 * DAY);
+  const days = useMemo(() => Array.from({ length: Math.round((to - from) / DAY) }, (_, i) => from + i * DAY), [from, to]);
+
+  const load = useCallback(async () => {
+    if (!itemId) return;
+    const fromIso = new Date(from).toISOString();
+    const toIso = new Date(to).toISOString();
+    // total louable : unités OK (n° de série) ou stock (quantité)
+    if (serialized) {
+      const { count } = await db().from("devices").select("id", { count: "exact", head: true }).eq("item_id", itemId).eq("status", "ok");
+      setTotal(count ?? 0);
+    } else {
+      const { data } = await db().from("stock_levels").select("quantity").eq("item_id", itemId);
+      setTotal((data ?? []).reduce((s, r) => s + r.quantity, 0));
+    }
+    const { data } = await db()
+      .from("job_lines")
+      .select("quantity, job:jobs!inner(id, number, name, status, starts_at, ends_at, projects(name))")
+      .eq("item_id", itemId)
+      .lt("job.starts_at", toIso)
+      .gt("job.ends_at", fromIso)
+      .in("job.status", ["option", "confirmed", "out"]);
+    // une ligne par job (plusieurs lignes du même article dans un job = quantités additionnées)
+    const byJob = new Map<string, Use>();
+    for (const r of (data ?? []) as unknown as { quantity: number; job: Use["job"] }[]) {
+      const u = byJob.get(r.job.id);
+      if (u) u.qty += r.quantity;
+      else byJob.set(r.job.id, { qty: r.quantity, job: r.job });
+    }
+    setUses(Array.from(byJob.values()).sort((a, b) => a.job.starts_at.localeCompare(b.job.starts_at)));
+  }, [itemId, serialized, from, to]);
+
+  useRealtime(["job_lines", "jobs", "devices", "stock_levels"], load, `tl-${itemId}`);
+
+  if (!itemId) return <div className="py-6 text-center text-sm text-black/40">Sélectionner un article</div>;
+
+  const pct = (t: number) => Math.min(100, Math.max(0, ((t - from) / (to - from)) * 100));
+  const usedOn = (d: number) =>
+    uses.filter((u) => new Date(u.job.starts_at).getTime() < d + DAY && new Date(u.job.ends_at).getTime() > d).reduce((s, u) => s + u.qty, 0);
+  const cols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
+  const jobStart = new Date(job.starts_at).getTime();
+  const jobEnd = new Date(job.ends_at).getTime();
+
+  return (
+    <div className="text-xs">
+      <div className="mb-2 flex items-center gap-2">
+        <button className="rounded border-2 border-black px-2 font-black" onClick={() => setShift(shift - 1)} title="Jour précédent">
+          ◀
+        </button>
+        <button className="rounded border-2 border-black px-2 font-black" onClick={() => setShift(shift + 1)} title="Jour suivant">
+          ▶
+        </button>
+        {shift !== 0 && (
+          <button className="text-[11px] underline" onClick={() => setShift(0)}>
+            Recentrer
+          </button>
+        )}
+        <span className="font-display text-sm uppercase">{itemName}</span>
+        <span className="text-black/50">· {total} au total</span>
+      </div>
+      <div className="overflow-x-auto rounded-lg border-2 border-black">
+        <div className="min-w-[700px]">
+          {/* jours */}
+          <div className="grid border-b-2 border-black bg-black/[0.04]" style={cols}>
+            {days.map((d) => {
+              const inJob = d + DAY > jobStart && d < jobEnd;
+              return (
+                <div key={d} className={`border-r border-black/10 py-0.5 text-center text-[10px] font-bold ${inJob ? "bg-[#c6edfb]" : ""}`}>
+                  {new Date(d).toLocaleDateString("fr-FR", { weekday: "short", day: "2-digit", month: "2-digit" })}
+                </div>
+              );
+            })}
+          </div>
+          {/* dispo restante par jour */}
+          <div className="grid border-b border-black/20" style={cols}>
+            {days.map((d) => {
+              const n = total - usedOn(d);
+              return (
+                <div
+                  key={d}
+                  className="border-r border-black/10 py-0.5 text-center text-sm font-bold"
+                  style={{ backgroundColor: n < 0 ? "#ffd5d2" : n === 0 ? "#fedec8" : "transparent" }}
+                >
+                  {n}
+                </div>
+              );
+            })}
+          </div>
+          {/* jobs */}
+          {uses.length === 0 ? (
+            <div className="py-3 text-center text-black/40">Sur aucun job pendant cette période</div>
+          ) : (
+            uses.map((u) => {
+              const l = pct(new Date(u.job.starts_at).getTime());
+              const w = pct(new Date(u.job.ends_at).getTime()) - l;
+              const self = u.job.id === job.id;
+              return (
+                <div key={u.job.id} className="relative h-6 border-b border-black/5">
+                  <Link
+                    href={`/jobs/${u.job.id}`}
+                    title={`${u.job.number} · ${u.job.projects?.name} — ${u.job.name}`}
+                    className={`absolute top-0.5 bottom-0.5 truncate rounded border-[1.5px] px-1 text-[10px] font-bold leading-[18px] ${self ? "border-black" : "border-black/50"}`}
+                    style={{ left: `${l}%`, width: `${Math.max(w, 1)}%`, backgroundColor: JOB_STATUS[u.job.status].color }}
+                  >
+                    {u.qty} · {u.job.number} {u.job.projects?.name} — {u.job.name}
+                  </Link>
+                </div>
+              );
+            })
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -59,7 +59,8 @@ export type Job = {
 export type JobLine = {
   id: string;
   job_id: string;
-  item_id: string;
+  item_id: string | null; // null = ligne libre (texte tapé, hors inventaire)
+  custom_name: string | null;
   parent_line_id: string | null;
   quantity: number;
   group_label: string | null;
