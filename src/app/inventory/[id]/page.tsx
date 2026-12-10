@@ -183,6 +183,7 @@ export default function ItemPage() {
       <ErrorBox error={error} />
 
       <div className="mt-4 grid gap-5 xl:grid-cols-2">
+        <div className="flex flex-col gap-5 self-start">
         <Card title="Fiche article">
           <div className="grid grid-cols-2 gap-3">
             <Field label="Nom" className="col-span-2">
@@ -228,14 +229,51 @@ export default function ItemPage() {
             </label>
           </div>
         </Card>
+        {!item.serialized && (
+          <Card title="Stock par emplacement" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
+            <table className="grid-table">
+              <thead>
+                <tr>
+                  <th>Emplacement</th>
+                  <th className="w-28">Quantité</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[{ id: null, name: "Sans emplacement" } as { id: string | null; name: string }, ...locations].map((l) => {
+                  const row = stock.find((s) => s.location_id === l.id);
+                  return (
+                    <tr key={l.id ?? "none"}>
+                      <td>{l.name}</td>
+                      <td>
+                        <input
+                          type="number"
+                          min={0}
+                          className={`${inputCls} py-0.5`}
+                          defaultValue={row?.quantity ?? 0}
+                          onBlur={(e) => {
+                            const quantity = Math.max(0, Number(e.target.value) || 0);
+                            if (row) run(db().from("stock_levels").update({ quantity }).eq("id", row.id));
+                            else if (quantity > 0 && siteId) run(db().from("stock_levels").insert({ item_id: id, site_id: siteId, location_id: l.id, quantity }));
+                          }}
+                        />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div className="mt-2 text-sm font-bold">Total : {stock.reduce((s, x) => s + x.quantity, 0)}</div>
+          </Card>
+        )}
+        </div>
 
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 self-start">
           <LinkedItemsCard parentId={id} title="Articles associés" table="item_accessories" placeholder="Rechercher…" />
           <LinkedItemsCard parentId={id} title="Ajoutés automatiquement" table="item_links" kind="auto" placeholder="Rechercher…" />
           <LinkedItemsCard parentId={id} title="Proposés à l'ajout" table="item_links" kind="option" placeholder="Rechercher…" />
         </div>
 
-        {item.serialized ? (
+        {item.serialized && (
           <Card title="Numéros de série" className="xl:col-span-2" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
             <NewDeviceForm onAdd={(serial, barcode, location_id) => siteId && run(db().from("devices").insert({ item_id: id, site_id: siteId, serial_number: serial, barcode: barcode || null, location_id }))} locations={locations} />
             {devices.length === 0 ? (
@@ -306,41 +344,6 @@ export default function ItemPage() {
                 </tbody>
               </table>
             )}
-          </Card>
-        ) : (
-          <Card title="Stock par emplacement" actions={<Button size="sm" onClick={addLocation}>+ Emplacement</Button>}>
-            <table className="grid-table">
-              <thead>
-                <tr>
-                  <th>Emplacement</th>
-                  <th className="w-28">Quantité</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[{ id: null, name: "Sans emplacement" } as { id: string | null; name: string }, ...locations].map((l) => {
-                  const row = stock.find((s) => s.location_id === l.id);
-                  return (
-                    <tr key={l.id ?? "none"}>
-                      <td>{l.name}</td>
-                      <td>
-                        <input
-                          type="number"
-                          min={0}
-                          className={`${inputCls} py-0.5`}
-                          defaultValue={row?.quantity ?? 0}
-                          onBlur={(e) => {
-                            const quantity = Math.max(0, Number(e.target.value) || 0);
-                            if (row) run(db().from("stock_levels").update({ quantity }).eq("id", row.id));
-                            else if (quantity > 0 && siteId) run(db().from("stock_levels").insert({ item_id: id, site_id: siteId, location_id: l.id, quantity }));
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-            <div className="mt-2 text-sm font-bold">Total : {stock.reduce((s, x) => s + x.quantity, 0)}</div>
           </Card>
         )}
 
