@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { Button, Card, Empty, Field, inputCls } from "@/components/ui";
-import { computeQuote, lineName, orderLines } from "@/lib/pricing";
+import { computeQuote, groupName, groupStarts, lineName, orderLines } from "@/lib/pricing";
 import { eur } from "@/lib/format";
 import { useCategoryRank } from "@/lib/useCatalog";
 import type { JobLine, Quote } from "@/lib/types";
@@ -47,6 +47,7 @@ export function QuoteTab({
   }
 
   const totals = computeQuote(orderLines(lines, rank), draft);
+  const starts = groupStarts(totals.lines);
   const set = <K extends keyof Quote>(k: K, v: Quote[K]) => setDraft({ ...draft, [k]: v });
   const commit = (patch: Partial<Quote>) => onUpdate(draft.id, patch);
   const num = (v: string) => (v === "" ? 0 : Number(v));
@@ -91,14 +92,22 @@ export function QuoteTab({
           </thead>
           <tbody>
             {totals.lines.map((l) => (
-              <tr key={l.id} className={l.isAccessory ? "text-[12px] text-black/60" : "font-semibold"}>
+              <Fragment key={l.id}>
+              {starts.has(l.id) && groupName(l) && (
+                <tr className="bg-[#1f3b63] text-white">
+                  <td colSpan={6} className="py-1 font-display text-[14px] uppercase tracking-wide">
+                    {groupName(l)}
+                  </td>
+                </tr>
+              )}
+              <tr className={l.isAccessory ? "bg-[#e9f1fc] text-[12px] text-black/70" : "bg-[#c9dcf5] font-semibold"}>
                 <td className={l.isAccessory ? "pl-6" : ""}>{lineName(l)}</td>
                 <td className="text-right">{l.quantity}</td>
                 <td className="text-right">
                   <input
                     type="number"
                     step="0.01"
-                    className="w-24 rounded border border-transparent px-1 text-right hover:border-black/30"
+                    className="w-24 rounded border border-transparent bg-transparent px-1 text-right hover:border-black/30 focus:bg-white"
                     placeholder={String(l.items?.daily_rate ?? 0)}
                     defaultValue={l.unit_price ?? ""}
                     key={`${l.id}-${l.unit_price}`}
@@ -109,7 +118,7 @@ export function QuoteTab({
                   <input
                     type="number"
                     step="1"
-                    className="w-16 rounded border border-transparent px-1 text-right hover:border-black/30"
+                    className="w-16 rounded border border-transparent bg-transparent px-1 text-right hover:border-black/30 focus:bg-white"
                     defaultValue={l.discount_pct}
                     key={`${l.id}-d-${l.discount_pct}`}
                     onBlur={(e) => onUpdateLine(l.id, { discount_pct: num(e.target.value) })}
@@ -120,6 +129,7 @@ export function QuoteTab({
                 </td>
                 <td className="text-right">{eur(l.total)}</td>
               </tr>
+              </Fragment>
             ))}
           </tbody>
         </table>
