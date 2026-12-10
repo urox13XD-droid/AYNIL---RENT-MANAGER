@@ -96,11 +96,9 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
             </Link>
           ))}
         </nav>
-        {pathname.startsWith("/jobs/") && (
-          <div className="mt-3 flex min-h-[220px] flex-1 flex-col border-t-2 border-black pt-2">
-            <InventoryBrowser />
-          </div>
-        )}
+        <div className="mt-3 flex min-h-[220px] flex-1 flex-col border-t-2 border-black pt-2">
+          <InventoryBrowser inJob={pathname.startsWith("/jobs/")} />
+        </div>
         <div className="mt-auto flex flex-col gap-1 pt-3 text-xs">
           {sites.length > 1 && (
             <select value={siteId ?? ""} onChange={(e) => setSiteId(e.target.value)} className="rounded-lg border-2 border-black px-2 py-1 font-bold">

@@ -5,6 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import { useAuth } from "@/components/AuthProvider";
 import { useCallback, useRef, useState } from "react";
 import { LinkedItemsCard } from "@/components/LinkedItemsCard";
+import { ItemTimeline } from "@/components/job/ItemTimeline";
+import { PlanningDock } from "@/components/job/PlanningDock";
 import { Badge, Button, Card, Empty, ErrorBox, Field, inputCls, PageTitle } from "@/components/ui";
 import { db, humanError } from "@/lib/supabase";
 import { categoryPath, DEVICE_STATUS, eur, fmtDate, sortedCategories } from "@/lib/format";
@@ -382,6 +384,9 @@ export default function ItemPage() {
         <div className="text-xs text-black/40">Valeur d&apos;achat : {eur(devices.reduce((s, d) => s + Number(d.purchase_price ?? item.purchase_price ?? 0), 0))}</div>
         <Button onClick={duplicate}>Créer une copie</Button>
       </div>
+      <PlanningDock>
+        <ItemTimeline itemId={id} itemName={item.name} serialized={item.serialized} />
+      </PlanningDock>
     </div>
   );
 }

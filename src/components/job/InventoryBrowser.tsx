@@ -1,12 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { categoryPath } from "@/lib/format";
 import { matchWords, useCatalog, type CatalogItem } from "@/lib/useCatalog";
 import { jobPicker, usePickedItem } from "@/lib/jobPicker";
 
 /** encart inventaire complet à gauche de la liste : recherche par mots clés, catégories par ordre d'importance */
-export function InventoryBrowser() {
+export function InventoryBrowser({ inJob = true }: { inJob?: boolean }) {
+  const router = useRouter();
   const picked = usePickedItem();
   const [qty, setQty] = useState(1);
   const catalog = useCatalog();
@@ -33,6 +35,7 @@ export function InventoryBrowser() {
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-1.5">
+        {inJob && (
         <input
           className="h-8 w-11 shrink-0 rounded-lg border-2 border-black bg-white px-1 text-center text-sm outline-none"
           type="number"
@@ -40,6 +43,7 @@ export function InventoryBrowser() {
           value={qty}
           onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
         />
+        )}
         <input
           className="h-8 min-w-0 flex-1 rounded-lg border-2 border-black bg-white px-2 text-sm outline-none"
           placeholder="Search…"
@@ -72,8 +76,8 @@ export function InventoryBrowser() {
                 g.items.map((i) => (
                   <button
                     key={i.id}
-                    onClick={() => jobPicker.select(i)}
-                    onDoubleClick={() => jobPicker.add(i, qty)}
+                    onClick={() => (inJob ? jobPicker.select(i) : router.push(`/inventory/${i.id}`))}
+                    onDoubleClick={() => inJob && jobPicker.add(i, qty)}
                     title={i.name}
                     className={`flex w-full items-center justify-between gap-2 px-2 py-0.5 pl-5 text-left text-xs ${
                       picked?.id === i.id ? "bg-black text-white" : "hover:bg-black/10"
@@ -87,6 +91,7 @@ export function InventoryBrowser() {
           );
         })}
       </div>
+      {inJob && (
       <button
         disabled={!picked}
         onClick={() => picked && jobPicker.add(picked, qty)}
@@ -94,6 +99,7 @@ export function InventoryBrowser() {
       >
         ADD{picked ? ` ${qty}` : ""}
       </button>
+      )}
     </div>
   );
 }

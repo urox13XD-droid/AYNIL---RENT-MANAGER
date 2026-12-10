@@ -27,7 +27,7 @@ export function ItemTimeline({
   serialized,
   refreshKey = "",
 }: {
-  job: Job;
+  job?: Job | null; // sans job (fiche article) : centré sur aujourd'hui
   itemId: string | null;
   itemName: string;
   serialized: boolean;
@@ -39,8 +39,11 @@ export function ItemTimeline({
 
   // un mois avant et après le job, défilable ; affichage calé sur 3 jours avant le job
   const BEFORE = 30;
-  const from = startOfDay(new Date(job.starts_at).getTime()) - BEFORE * DAY;
-  const to = startOfDay(new Date(job.ends_at).getTime()) + 31 * DAY;
+  const [today] = useState(() => startOfDay(Date.now()));
+  const refStart = job ? new Date(job.starts_at).getTime() : today;
+  const refEnd = job ? new Date(job.ends_at).getTime() : today + DAY;
+  const from = startOfDay(refStart) - BEFORE * DAY;
+  const to = startOfDay(refEnd) + 31 * DAY;
   const days = useMemo(() => Array.from({ length: Math.round((to - from) / DAY) }, (_, i) => from + i * DAY), [from, to]);
 
   const load = useCallback(async () => {
@@ -81,7 +84,7 @@ export function ItemTimeline({
   }, []);
   useEffect(() => {
     recenter();
-  }, [recenter, itemId, job.id]);
+  }, [recenter, itemId, job?.id]);
 
   if (!itemId) return <div className="py-6 text-center text-sm text-black/40">—</div>;
 
@@ -89,8 +92,8 @@ export function ItemTimeline({
   const usedOn = (d: number) =>
     uses.filter((u) => new Date(u.job.starts_at).getTime() < d + DAY && new Date(u.job.ends_at).getTime() > d).reduce((s, u) => s + u.qty, 0);
   const cols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
-  const jobStart = new Date(job.starts_at).getTime();
-  const jobEnd = new Date(job.ends_at).getTime();
+  const jobStart = refStart;
+  const jobEnd = refEnd;
 
   return (
     <div className="text-xs">
@@ -142,7 +145,7 @@ export function ItemTimeline({
             uses.map((u) => {
               const l = pct(new Date(u.job.starts_at).getTime());
               const w = pct(new Date(u.job.ends_at).getTime()) - l;
-              const self = u.job.id === job.id;
+              const self = u.job.id === job?.id;
               return (
                 <div key={u.job.id} className="relative h-6 border-b border-black/5">
                   <Link
