@@ -35,6 +35,22 @@ function Shell({ children, pathname }: { children: React.ReactNode; pathname: st
 
   // plein écran du navigateur ; la barre latérale reste affichée
   const [full, setFull] = useState(false);
+
+  // double-clic sur un champ date : ouvre le calendrier (le simple clic reste pour taper)
+  useEffect(() => {
+    const h = (e: MouseEvent) => {
+      const el = e.target as HTMLInputElement;
+      if (el instanceof HTMLInputElement && (el.type === "date" || el.type === "datetime-local" || el.type === "time")) {
+        try {
+          el.showPicker();
+        } catch {
+          /* navigateur sans showPicker */
+        }
+      }
+    };
+    document.addEventListener("dblclick", h);
+    return () => document.removeEventListener("dblclick", h);
+  }, []);
   useEffect(() => {
     const h = () => setFull(!!document.fullscreenElement);
     document.addEventListener("fullscreenchange", h);
